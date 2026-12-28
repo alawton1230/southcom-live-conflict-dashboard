@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>SOUTHCOM Conflict Monitor</title>
+<meta name="claude:search" content="Dark OSINT-style live dashboard for the U.S. Southern Command region: Cuba, Venezuela, the Caribbean, Haiti, Colombia. Shows an escalation score, an interactive conflict map, a filterable event feed with severity ratings, a five-day activity outlook, sources, airspace status and reference panels on casualties, boat strikes and force posture. People search and filter events, open source links and run a web sweep for new reports.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,400..800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head><body>
+<header id="top">
+  <h1>SOUTHCOM Conflict Monitor</h1>
+  <span id="live" class="pill" role="status"><i></i><b id="liveWord">SNAPSHOT</b><span id="liveText"></span></span>
+  <nav aria-label="Sections"><a href="#situation">Overview</a><a href="#outlook">Outlook</a><a href="#sources">Sources</a><a href="#airspace">Airspace</a><a href="#reference">Reference</a></nav>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search events  /" aria-label="Search events">
+    <button id="help" aria-label="Keyboard shortcuts">?</button>
+    <button id="sweep">Check for updates</button>
+    <button id="auto" aria-pressed="false" hidden>Auto: off</button>
+  </div>
+</header>
+<p id="msg" role="status" hidden></p>
+<main>
+<section id="situation">
+  <div class="esc"><h2>Escalation</h2><div class="row"><strong id="score"></strong><span id="band"></span><span id="trend"></span></div>
+    <div id="meter" class="meter"></div><div class="ticks"><span>Low</span><span>Elevated</span><span>High</span><span>Critical</span></div></div>
+  <div class="sum"><h2 id="headline"></h2><ul id="factors"></ul>
+    <div class="row foot"><svg id="spark" width="150" height="26" role="img" aria-label="Events per day, last 14 days"></svg><span class="mut">events per day, 14 days</span><button id="how" class="link">How is this score calculated?</button></div></div>
+  <div class="hot"><div class="row between"><h2>Latest high-severity</h2><button id="showHigh" class="link"></button></div><ol id="hot"></ol></div>
+</section>
+<div id="filters"><div class="seg" id="range" role="group" aria-label="Time range"></div><div id="cats" role="group" aria-label="Category"></div></div>
+<section id="map-feed">
+  <div id="mapbox"><h2>Conflict map</h2><button id="full" aria-label="Toggle full-screen map">⛶</button>
+    <svg id="map" role="img" aria-label="Map of events in the SOUTHCOM region"></svg><div id="tip" hidden></div>
+    <div id="legend"></div><div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zreset" aria-label="Reset map">⟲</button></div>
+    <div id="coord" class="mut">Made with Natural Earth</div></div>
+  <div id="feedbox"><div class="row between fh"><h2>Latest events <span id="n" class="mut"></span></h2><button id="clear" class="link" hidden>Clear place</button><span class="mut">newest first, UTC</span></div><div id="feed" tabindex="0" aria-label="Event feed"></div></div>
+</section>
+<div class="trio">
+  <section id="outlook"><h2>Activity pattern outlook</h2><p class="mut">A pattern indicator, not a prediction. It extends the recent event rate and severity forward.</p><div id="days"></div><p id="dayinfo" class="mut"></p></section>
+  <section id="categories"><div class="row between"><h2>Categories</h2><span id="ctotal" class="mut"></span></div><div id="cbars"></div></section>
+  <section id="sources"><div class="row between"><h2>Sources</h2><span id="stotal" class="mut"></span></div><div id="slist"></div></section>
+</div>
+<section id="airspace" class="card"><div class="row between"><div><h2>Cuba airspace status</h2><p class="mut">As reported 28 December 2026. Check the FAA before relying on it.</p></div><div class="row"><a class="btn" href="https://globe.adsbexchange.com/?lat=22.6&amp;lon=-80.5&amp;zoom=6">Live air traffic ↗</a><a class="btn" href="https://adsb.lol/">adsb.lol ↗</a><a class="btn" href="https://notams.aim.faa.gov/notamSearch/">FAA NOTAMs ↗</a></div></div>
+  <div class="facts" id="air"></div><p class="mut">Live aircraft positions can't be drawn on this page, because it can't connect to outside feeds. The links open them.</p></section>
+<h2 class="big" id="reference">Reference &amp; analysis</h2>
+<div id="ref"></div>
+</main>
+<footer><p><kbd>/</kbd> Search <kbd>R</kbd> Check for updates <kbd>F</kbd> Full-screen map <kbd>↑</kbd><kbd>↓</kbd> Move through events <kbd>?</kbd> Shortcuts <kbd>Esc</kbd> Close or clear</p>
+<p>Unofficial. Not affiliated with U.S. Southern Command or the Department of Defense.</p>
+<p>Reported figures vary across sources. Treat as situational awareness, not ground truth. Times on news items are publication times. Severity and category are editorial judgements.</p></footer>
+<dialog id="dlg"><div id="dlgBody"></div><button id="dlgX">Close</button></dialog>
+<script src="data.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script src="app.js"></script>
+</body></html>
