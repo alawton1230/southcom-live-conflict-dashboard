@@ -106,6 +106,7 @@ const AIR_FEEDS = [
   { name: "adsb.fi", near: "https://opendata.adsb.fi/api/v3/lat/22.6/lon/-80.5/dist/250", mil: "https://opendata.adsb.fi/api/v2/mil" }];
 const ROLES = [["tanker", /^(K35|KC|K46|A332M|KDC)/], ["surveillance", /^(P8|P3|R135|E3|E6|E8|E2|Q4|Q9|U2|RC|C12|B350|DHC?8)/], ["transport", /^(C17|C5|C30J|C130|A400|C27|C40)/], ["helicopter or tiltrotor", /^(H60|H47|H53|V22|S70|UH|MH|B06|EC)/], ["fighter or attack", /^(F\d|A10|AV8)/]];
 const US_AIRLINE = /^(AAL|DAL|UAL|SWA|JBU|NKS|FFT|ASA|ENY|SKW|JIA|FDX|UPS|GTI)\d/;
+const nmFromCuba = a => { const r = Math.PI / 180, x = Math.sin((a.lat - 22.6) * r / 2) ** 2 + Math.cos(22.6 * r) * Math.cos(a.lat * r) * Math.sin((a.lon + 80.5) * r / 2) ** 2; return 6880.13 * Math.asin(Math.sqrt(x)); };
 let cubaRings = null;
 function overCuba(lon, lat) {
   cubaRings ||= JSON.parse(fs.readFileSync(path.join(PUB, "geo.json"), "utf8")).features.find(f => f.properties.name === "Cuba").geometry.coordinates.map(p => p[0]);
@@ -128,8 +129,8 @@ async function aircraft(hist, now) {
       if (mil) notes.push(compare("Military aircraft seen across the SOUTHCOM region", s.mil, usual(hist, "mil", now)));
       const parts = Object.entries(role).sort((a, b) => b[1].length - a[1].length).map(([r, l]) => `${l.length} ${r}`);
       if (parts.length) notes.push({ level: "info", text: `Military types visible: ${parts.join(", ")}.` });
-      const isr = [...(role.tanker || []), ...(role.surveillance || [])].filter(a => near.some(n => n.id === a.id));
-      if (isr.length) notes.push({ level: "watch", text: `${plural(isr.length, "tanker or surveillance aircraft").replace(/crafts$/, "craft")} near Cuba: ${isr.slice(0, 6).map(a => `${a.call} (${a.type})`).join(", ")}.` });
+      const isr = [...(role.tanker || []), ...(role.surveillance || [])].filter(a => nmFromCuba(a) <= 400);
+      if (isr.length) notes.push({ level: "watch", text: `${plural(isr.length, "tanker or surveillance aircraft").replace(/crafts$/, "craft")} within 400 NM of central Cuba: ${isr.slice(0, 6).map(a => `${a.call || "no callsign"} (${a.type})`).join(", ")}.` });
       notes.push({ level: us.length ? "watch" : "info", text: `Aircraft over Cuban soil: ${over.length}${us.length ? `, including ${us.length} with U.S. airline callsigns` : ", none with a U.S. airline callsign"}.` });
       log(`aircraft: ${all.length} from ${f.name}`);
       return { sample: s, out: { at: now, source: f.name, list: all, notes } };
@@ -178,25 +179,29 @@ async function positions(ships, hist, now) {
 // ---- ships: IMF PortWatch daily counts (no key; runs several days behind) ----
 const PW = "https://services9.arcgis.com/weJ1QsnbMYJlCHdG/arcgis/rest/services/";
 async function portwatch(old, now) {
-  if (old?.state === "ok" && now - old.fetched < 12 * HOUR) return old;
-  const q = async (layer, where, tries = 4) => { try { return await ask(layer, where); } catch (e) { if (tries < 2) throw e; await new Promise(r => setTimeout(r, (5 - tries) * 12e3)); return q(layer, where, tries - 1); } };
-  const ask = async (layer, where) => { const j = await (await get(`${PW}${layer}/FeatureServer/0/query?f=json&outFields=*&returnGeometry=false&orderByFields=date+DESC&resultRecordCount=1000&where=${encodeURIComponent(where)}`, 40e3)).json(); if (j.error) throw new Error(j.error.message || "refused"); return j.features.map(f => f.attributes); };
+  // Each part is kept separately for 12 hours, because the service is often over its request limit.
+  const since = new Date(now - 130 * DAY).toISOString().slice(0, 10);
+  const ask = async (layer, where, fields) => { const j = await (await get(`${PW}${layer}/FeatureServer/0/query?f=json&returnGeometry=false&outFields=${fields}&orderByFields=date+DESC&resultRecordCount=1000&where=${encodeURIComponent(`(${where}) AND date >= DATE '${since}'`)}`, 40e3)).json(); if (j.error) throw new Error([j.error.message, ...(j.error.details || [])].join(" ")); return j.features.map(f => f.attributes); };
   const day = v => typeof v === "number" ? new Date(v).toISOString().slice(0, 10) : String(v).slice(0, 10).replace(/\//g, "-");
   const sum = (rows, name, all, tank) => {
     const by = {}; for (const r of rows) { const d = day(r.date), x = by[d] ||= [0, 0]; x[0] += +r[all] || 0; x[1] += +r[tank] || 0; }
     const ds = Object.keys(by).sort().reverse(); if (ds.length < 35) return null;
     const avg = (l, i) => l.reduce((a, d) => a + by[d][i], 0) / l.length, wk = ds.slice(0, 7), base = ds.slice(7, 91);
-    return { name, latest: ds[0], week: avg(wk, 0), base: avg(base, 0), tWeek: avg(wk, 1), tBase: avg(base, 1), days: ds.slice(0, 90).reverse().map(d => [d, by[d][0]]) };
+    return { name, latest: ds[0], week: avg(wk, 0), base: avg(base, 0), tWeek: avg(wk, 1), tBase: avg(base, 1) };
   };
-  try {
-    const c = await q("Daily_Chokepoints_Data", "portname LIKE '%Panama%' OR portname LIKE '%Windward%' OR portname LIKE '%Mona%' OR portname LIKE '%Yucatan%'");
-    const rows = [...new Set(c.map(r => r.portname))].sort().map(n => sum(c.filter(r => r.portname === n), n, "n_total", "n_tanker"));
-    for (const k of ["Cuba", "Venezuela", "Haiti"]) rows.push(sum(await q("Daily_Ports_Data", `country='${k}'`), `${k}, port calls`, "portcalls", "portcalls_tanker"));
-    const list = rows.filter(Boolean); if (!list.length) throw new Error("no usable rows");
-    const notes = list.map(r => { const ch = r.base ? r.week / r.base - 1 : 0, big = Math.abs(ch) >= .25 && Math.abs(r.week - r.base) >= 1; return { level: big ? "watch" : "normal", text: `${r.name}: ${r.week.toFixed(1)} ships a day in the week to ${r.latest}, ${Math.abs(ch) < .05 ? "in line with" : `${Math.round(Math.abs(ch) * 100)}% ${ch > 0 ? "above" : "below"}`} the earlier average of ${r.base.toFixed(1)}.` }; });
-    log(`portwatch: ${list.length} series, latest ${list[0].latest}`);
-    return { state: "ok", fetched: now, list, notes };
-  } catch (e) { log("portwatch failed:", e.message); return old?.state === "ok" ? { ...old, stale: true } : { state: "error", message: e.message }; }
+  const jobs = [["passages", async () => { const c = await ask("Daily_Chokepoints_Data", "portname LIKE '%Panama%' OR portname LIKE '%Windward%' OR portname LIKE '%Mona%' OR portname LIKE '%Yucatan%'", "date,portname,n_total,n_tanker"); return [...new Set(c.map(r => r.portname))].sort().map(n => sum(c.filter(r => r.portname === n), n, "n_total", "n_tanker")); }],
+    ...["Cuba", "Venezuela", "Haiti"].map(k => [k, async () => [sum(await ask("Daily_Ports_Data", `country='${k}'`, "date,portcalls,portcalls_tanker"), `${k}, port calls`, "portcalls", "portcalls_tanker")]])];
+  const parts = { ...(old?.parts || {}) }; let message = "";
+  for (const [k, run] of jobs) {
+    if (parts[k] && now - parts[k].fetched < 12 * HOUR) continue;
+    for (let i = 0; i < 3; i++) {
+      try { const l = (await run()).filter(Boolean); if (!l.length) throw new Error("no usable rows"); parts[k] = { fetched: now, list: l }; log(`portwatch ${k}: ${l.length} series to ${l[0].latest}`); break; }
+      catch (e) { message = e.message; if (i === 2) log(`portwatch ${k} failed:`, message); else await new Promise(r => setTimeout(r, 6e3)); }
+    }
+  }
+  const list = jobs.flatMap(([k]) => parts[k]?.list || []); if (!list.length) return { state: "error", message, parts };
+  const notes = list.map(r => { const ch = r.base ? r.week / r.base - 1 : 0, big = Math.abs(ch) >= .25 && Math.abs(r.week - r.base) >= 1; return { level: big ? "watch" : "normal", text: `${r.name}: ${r.week.toFixed(1)} ships a day in the week to ${r.latest}, ${Math.abs(ch) < .05 ? "in line with" : `${Math.round(Math.abs(ch) * 100)}% ${ch > 0 ? "above" : "below"}`} the earlier average of ${r.base.toFixed(1)}.` }; });
+  return { state: "ok", list, notes, parts };
 }
 
 // ---- one full update ----

@@ -176,8 +176,8 @@ function drawTraffic(){
   if(live){notes("sea-notes",s.notes);$("lanes").innerHTML=tbl(["Passage","Ships now","Tankers","Usual"],s.lanes.map(l=>[esc(l.name),+l.n,+l.tankers,l.usual===null?"learning":Math.round(l.usual)]));
     tmap("sea-map",s.list,[[-88,28],[-60,9]],p=>p.kind==="tanker"?"#c98500":"#3987e5",p=>`${p.name||p.id} (${p.kind})\n${p.kt===null?"speed unknown":p.kt+" kt"}${p.dest?", listed destination "+p.dest:""}\n${nm([p.lon,p.lat],HAV)} NM from Havana`)}
   if(w?.state==="ok"){notes("pw-notes",[...w.notes.filter(n=>n.level==="watch"),...(w.notes.some(n=>n.level==="watch")?[]:[{level:"info",text:"No passage or port count is far from its earlier average."}])]);
-    $("pw").innerHTML=tbl(["Passage or country","Latest week, a day","Earlier average","Tankers, latest week"],w.list.map(r=>[esc(r.name),(+r.week).toFixed(1),(+r.base).toFixed(1),(+r.tWeek).toFixed(1)]))+`<p class="mut">Latest day covered: ${esc(w.list[0].latest)}. The earlier average covers up to 84 days before the latest week.</p>`}
-  else{notes("pw-notes",[]);$("pw").innerHTML='<p class="mut">PortWatch counts aren\'t available right now.</p>'}}
+    $("pw").innerHTML=tbl(["Passage or country","Latest week, a day","Earlier average","Tankers, latest week"],w.list.map(r=>[esc(r.name),(+r.week).toFixed(1),(+r.base).toFixed(1),(+r.tWeek).toFixed(1)]))+`<p class="mut">Latest day covered: ${esc(w.list.map(r=>r.latest).sort()[0])}. The earlier average covers up to 84 days before the latest week.</p>`}
+  else{notes("pw-notes",[]);$("pw").innerHTML='<p class="mut">IMF PortWatch is over its request limit right now. Each update tries again.</p>'}}
 $("mil").onclick=()=>{milOnly=!milOnly;$("mil").setAttribute("aria-pressed",milOnly);$("mil").textContent=milOnly?"Show all":"Military only";drawTraffic()};
 const trRO=new ResizeObserver(drawTraffic);trRO.observe($("air-map"));
 render();load();setInterval(()=>{if(!document.hidden)load()},3e5);
