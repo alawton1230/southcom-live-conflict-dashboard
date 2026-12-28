@@ -173,7 +173,7 @@ function drawTraffic(){
   tmap("air-map",(a?.list||[]).filter(p=>!milOnly||p.mil),[[-88,29],[-60,9]],p=>p.mil?"#ef4444":"#d0d6d6",p=>`${p.call} ${p.type}${p.mil?" (military)":""}\n${p.alt==="ground"?"on the ground":p.alt===null?"altitude unknown":p.alt.toLocaleString("en-US")+" ft"}, ${p.kt} kt\n${nm([p.lon,p.lat],HAV)} NM from Havana`);
   const live=s?.state==="ok";$("sea-live").hidden=!live;
   $("sea-status").textContent=live?`${s.total} cargo ships and tankers heard at ${stamp(s.at)}.${s.stale?" The latest check failed, so this is older.":""}`:s?.message||"Ship data isn't available yet.";
-  if(live){notes("sea-notes",s.notes);$("sea-credit").textContent=(s.credits||[]).join(" ");$("lanes").innerHTML=tbl(["Passage","Ships","Tankers","Stopped","Usual"],s.lanes.map(l=>[esc(l.name),+l.n,+l.tankers,+l.stopped,l.usual===null?"learning":Math.round(l.usual)]));
+  if(live){notes("sea-notes",s.notes);$("lanes").innerHTML=tbl(["Passage","Ships","Tankers","Stopped","Usual"],s.lanes.map(l=>[esc(l.name),+l.n,+l.tankers,+l.stopped,l.usual===null?"–":Math.round(l.usual)]));
     line("sea-hist",H7.sea.map(h=>[h.t,h.sea]),"#3987e5","cargo ships and tankers");
     tmap("sea-map",s.cells.map(c=>({...c,id:c.lat+","+c.lon})),[[-88,28],[-60,9]],c=>c.tankers*2>c.n?"#c98500":"#3987e5",c=>`${c.n} ship${c.n===1?"":"s"} in this square, ${c.tankers} tanker${c.tankers===1?"":"s"}\n${nm([c.lon,c.lat],HAV)} NM from Havana`,
       c=>{const r=Math.min(15,3+2*Math.sqrt(c.n));return `M${-r} 0a${r} ${r} 0 1 0 ${2*r} 0a${r} ${r} 0 1 0 ${-2*r} 0`})}

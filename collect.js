@@ -142,7 +142,7 @@ async function aircraft(hist, now) {
 
 // ---- ships: Open Waters AIS (free for non-commercial use; no key or station) ----
 // Some of its sources forbid passing on ship positions, so only counts are ever saved or published.
-const LANES = [["Florida Straits", 23.2, 25.2, -83, -79.3], ["Yucatán Channel", 21, 22.6, -87, -84.9], ["Windward Passage", 19.5, 20.6, -74.6, -73.2], ["Mona Passage", 17.8, 18.8, -68.3, -67.2], ["Havana and Mariel approaches", 22.95, 23.6, -83.2, -81.9], ["Panama Canal, Caribbean side", 9.2, 10.2, -80.4, -79.4], ["Venezuelan coast", 10, 12.5, -72, -61.5]];
+const LANES = [["Florida Straits", 23.2, 25.2, -83, -79.3], ["Yucatán Channel", 21, 22.6, -87, -84.9], ["Windward Passage", 19.5, 20.6, -74.6, -73.2], ["Mona Passage", 17.8, 18.8, -68.3, -67.2], ["Havana and Mariel approaches", 22.95, 23.6, -83.2, -81.9], ["Panama Canal, Caribbean side", 9.2, 10.2, -80.4, -79.4], ["Off Venezuela and Trinidad", 10, 12.5, -72, -61.5]];
 const inLane = (s, l) => s.lat >= l[1] && s.lat <= l[2] && s.lon >= l[3] && s.lon <= l[4];
 // Requests without a token are limited to 100 square degrees, so the region is read in tiles.
 const TILES = [7, 14, 21].flatMap(a => [-90, -79, -68].map(o => [a, o, a + 7, Math.min(o + 11, -58)]));
