@@ -193,7 +193,7 @@ async function portwatch(old, now) {
     ...["Cuba", "Venezuela", "Haiti"].map(k => [k, async () => [sum(await ask("Daily_Ports_Data", `country='${k}'`, "date,portcalls,portcalls_tanker"), `${k}, port calls`, "portcalls", "portcalls_tanker")]])];
   const parts = { ...(old?.parts || {}) }; let message = "";
   // One quota is shared by everyone who uses PortWatch, and it asks for 60 seconds between tries.
-  let waits = 3;
+  let waits = 1;
   for (const [k, run] of jobs) {
     if (parts[k] && now - parts[k].fetched < 12 * HOUR) continue;
     for (;;) {
