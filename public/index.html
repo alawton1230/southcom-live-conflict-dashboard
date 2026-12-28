@@ -47,9 +47,9 @@
   <div class="two"><svg id="air-map" role="img" aria-label="Aircraft near Cuba and military aircraft in the region"></svg><div><h3>What stands out</h3><ul id="air-notes" class="notes"></ul><svg id="air-hist" height="110" role="img" aria-label="Aircraft near Cuba over the last 7 days"></svg></div></div>
   <p class="mut">Red marks aircraft listed as military. ADS-B is crowd-sourced and thin over the open sea and Cuba, and military aircraft often switch it off, so an empty map doesn't mean empty sky. Data from <a href="https://www.adsb.lol/">adsb.lol</a> (ODbL) or a similar community feed.</p></section>
 <section id="shipping" class="card traffic"><div class="row between"><div><h2>Merchant shipping</h2><p id="sea-status" class="mut" role="status">Loading…</p></div></div>
-  <div class="two" id="sea-live"><svg id="sea-map" role="img" aria-label="Cargo ships and tankers"></svg><div><h3>What stands out</h3><ul id="sea-notes" class="notes"></ul><div id="lanes"></div></div></div>
+  <div class="two" id="sea-live"><svg id="sea-map" role="img" aria-label="Number of cargo ships and tankers by area"></svg><div><h3>What stands out</h3><ul id="sea-notes" class="notes"></ul><div id="lanes"></div><svg id="sea-hist" height="110" role="img" aria-label="Cargo ships and tankers over the last 7 days"></svg></div></div>
   <div><h3>Passages and port calls</h3><ul id="pw-notes" class="notes"></ul><div id="pw"></div></div>
-  <p class="mut">On the map, orange is tankers and blue is cargo ships. Live positions come from shore receivers through <a href="https://aisstream.io/">AISStream</a>. Ships far from shore, or with AIS off, aren't heard, so counts are lower than the real traffic. Daily counts are estimates from <a href="https://portwatch.imf.org/">IMF PortWatch</a> and run several days behind.</p></section>
+  <p class="mut">Each circle is a one-degree square of the map. A bigger circle means more ships; orange means most are tankers, blue means most are cargo ships. Many receivers are on shore, so ships far out, or with AIS off, are missed. Data from <a href="https://openwaters.io/ais/">Open Waters AIS</a>. <span id="sea-credit"></span> Daily counts are estimates from <a href="https://portwatch.imf.org/">IMF PortWatch</a> and run several days behind.</p></section>
 <h2 class="big" id="reference">Reference &amp; analysis</h2>
 <div id="ref"></div>
 </main>

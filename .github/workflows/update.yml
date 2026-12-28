@@ -34,8 +34,6 @@ jobs:
             git archive FETCH_HEAD | tar -x -C public/data
           fi
       - name: Collect
-        env:
-          AISSTREAM_KEY: ${{ secrets.AISSTREAM_KEY }}
         run: node collect.js 2>&1 | tee collect.log; exit ${PIPESTATUS[0]}
       - name: Save data
         env:

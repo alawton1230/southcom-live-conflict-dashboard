@@ -1,6 +1,6 @@
 // Collects news, aircraft and shipping, works out the analysis, and writes public/data/.
 // Run once with "node collect.js" (GitHub does this) or repeatedly from server.js.
-// Needs Node 18 or newer (22 or newer for live ship positions). No other packages.
+// Needs Node 18 or newer. No other packages.
 const fs = require("fs"), path = require("path");
 const KEEP_DAYS = 30, DAY = 864e5, HOUR = 36e5;
 const PUB = path.join(__dirname, "public"), OUT = path.join(PUB, "data");
@@ -140,40 +140,33 @@ async function aircraft(hist, now) {
   return { out: null };
 }
 
-// ---- ships: live positions from AISStream (needs a free key) ----
+// ---- ships: Open Waters AIS (free for non-commercial use; no key or station) ----
+// Some of its sources forbid passing on ship positions, so only counts are ever saved or published.
 const LANES = [["Florida Straits", 23.2, 25.2, -83, -79.3], ["Yucatán Channel", 21, 22.6, -87, -84.9], ["Windward Passage", 19.5, 20.6, -74.6, -73.2], ["Mona Passage", 17.8, 18.8, -68.3, -67.2], ["Havana and Mariel approaches", 22.95, 23.6, -83.2, -81.9], ["Panama Canal, Caribbean side", 9.2, 10.2, -80.4, -79.4], ["Venezuelan coast", 10, 12.5, -72, -61.5]];
 const inLane = (s, l) => s.lat >= l[1] && s.lat <= l[2] && s.lon >= l[3] && s.lon <= l[4];
-function listen(key, secs, ships, now) {
-  return new Promise((done, fail) => {
-    let n = 0; const ws = new WebSocket("wss://stream.aisstream.io/v0/stream"); ws.binaryType = "arraybuffer";
-    const stop = e => { clearTimeout(tm); try { ws.close(); } catch { } e ? fail(e) : done(n); }, tm = setTimeout(() => stop(n ? null : new Error("connected but no messages arrived")), secs * 1000);
-    ws.onopen = () => ws.send(JSON.stringify({ APIKey: key, BoundingBoxes: [[[7, -90], [28, -58]]], FilterMessageTypes: ["PositionReport", "ShipStaticData"] }));
-    ws.onerror = () => stop(new Error("connection failed")); ws.onclose = () => stop(n ? null : new Error("connection closed early"));
-    ws.onmessage = ev => {
-      let m; try { m = JSON.parse(typeof ev.data === "string" ? ev.data : Buffer.from(ev.data).toString("utf8")); } catch { return; }
-      if (m.error) return stop(new Error("AISStream refused the request; check the key"));
-      const d = m.MetaData, id = d && String(d.MMSI); if (!id) return; const s = ships[id] ||= { id };
-      if (d.ShipName) s.name = String(d.ShipName).trim().slice(0, 24);
-      const p = m.Message?.PositionReport, q = m.Message?.ShipStaticData;
-      if (p && Math.abs(p.Latitude) <= 90 && Math.abs(p.Longitude) <= 180) { n++; Object.assign(s, { lat: +p.Latitude.toFixed(3), lon: +p.Longitude.toFixed(3), kt: p.Sog < 102 ? +p.Sog.toFixed(1) : null, dir: p.Cog < 360 ? Math.round(p.Cog) : null, nav: p.NavigationalStatus, seen: Date.now() }); }
-      if (q) { n++; s.type = q.Type; s.dest = String(q.Destination || "").replace(/@/g, "").trim().slice(0, 24); s.told = Date.now(); }
-    };
-  });
-}
-const kind = t => t >= 80 && t <= 89 ? "tanker" : t >= 70 && t <= 79 ? "cargo" : null;
-async function positions(ships, hist, now) {
-  let key = process.env.AISSTREAM_KEY || ""; if (!key) try { key = fs.readFileSync(path.join(__dirname, "aisstream-key.txt"), "utf8"); } catch { } key = key.trim();
-  if (!key) return { out: { state: "nokey" } };
-  if (typeof WebSocket === "undefined") return { out: { state: "error", message: "Live ship positions need Node.js 22 or newer." } };
-  try { const n = await listen(key, +process.env.AIS_SECONDS || 150, ships, now); log(`ships: ${n} messages`); } catch (e) { log("ships failed:", e.message); return { out: { state: "error", message: "Live ship positions aren't available: " + e.message + "." } }; }
-  const all = Object.values(ships).filter(s => s.seen >= now && kind(s.type)).map(s => ({ ...s, kind: kind(s.type) })), s = { t: now, sea: all.length, tankers: all.filter(x => x.kind === "tanker").length };
+// Requests without a token are limited to 100 square degrees, so the region is read in tiles.
+const TILES = [7, 14, 21].flatMap(a => [-90, -79, -68].map(o => [a, o, a + 7, Math.min(o + 11, -58)]));
+async function shipping(hist, now) {
+  const seen = new Map(), credits = new Set();
+  try {
+    for (const t of TILES) {
+      const j = await (await get(`https://ais.openwaters.io/v1/vessels?bbox=${t}&kind=vessel&type=70-89&max_age=30m`, 30e3)).json();
+      if (!Array.isArray(j.features)) throw new Error("unexpected answer");
+      for (const c of Object.values(j.attribution || {})) credits.add(String(c).slice(0, 400));
+      for (const f of j.features) { const [lon, lat] = f.geometry.coordinates, p = f.properties; if (Number.isFinite(lat) && Number.isFinite(lon)) seen.set(p.mmsi, { lat, lon, tanker: p.type >= 80, stopped: p.sog < 1 }); }
+      await new Promise(r => setTimeout(r, 1000));
+    }
+  } catch (e) { log("ships failed:", e.message); return { out: null, message: `Live ship counts aren't available: ${e.message}.` }; }
+  const all = [...seen.values()], tankers = all.filter(x => x.tanker), stopped = all.filter(x => x.stopped).length;
+  log(`ships: ${all.length} cargo ships and tankers`);
+  if (!all.length) return { out: null, message: "No cargo ships or tankers were heard at the last check." };
+  const s = { t: now, sea: all.length, tankers: tankers.length };
   const notes = [compare("Cargo ships and tankers heard", s.sea, usual(hist, "sea", now)), compare("Of those, tankers", s.tankers, usual(hist, "tankers", now))];
-  const lanes = LANES.map((l, i) => { const x = all.filter(a => inLane(a, l)), k = "lane" + i; s[k] = x.length; const u = usual(hist, k, now), c = compare(l[0], x.length, u); if (c.level === "watch") notes.push(c); return { name: l[0], n: x.length, tankers: x.filter(a => a.kind === "tanker").length, usual: u.v ?? null }; });
-  const cuba = all.filter(a => /HAVAN|MARIEL|SANTIAGO DE CUBA|CIENFUEGOS|MATANZAS|MOA\b|NUEVITAS|^CU ?[A-Z]{3}$|CUBA/i.test(a.dest || ""));
-  notes.push({ level: "info", text: cuba.length ? `${plural(cuba.length, "merchant ship")} listing a Cuban destination: ${cuba.slice(0, 6).map(a => `${a.name || a.id} (${a.kind})`).join(", ")}. Crews type destinations by hand.` : "No merchant ship heard is listing a Cuban destination." });
-  const still = all.filter(a => a.kind === "tanker" && a.kt !== null && a.kt < .5 && a.nav !== 5 && a.nav !== 1);
-  if (still.length) notes.push({ level: "info", text: `${plural(still.length, "tanker")} stopped without reporting being anchored or moored.` });
-  return { sample: s, out: { state: "ok", at: now, list: all.slice(0, 1500).map(({ id, name, kind, lat, lon, kt, dir, dest }) => ({ id, name, kind, lat, lon, kt, dir, dest })), lanes, notes } };
+  const lanes = LANES.map((l, i) => { const x = all.filter(a => inLane(a, l)), k = "lane" + i; s[k] = x.length; const u = usual(hist, k, now), c = compare(l[0], x.length, u); if (c.level === "watch") notes.push(c); return { name: l[0], n: x.length, tankers: x.filter(a => a.tanker).length, stopped: x.filter(a => a.stopped).length, usual: u.v ?? null }; });
+  notes.push({ level: "info", text: `${stopped} of ${all.length} are stopped or barely moving, and ${all.length - stopped} are under way.` });
+  const busy = [...lanes].sort((a, b) => b.n - a.n)[0]; if (busy.n) notes.push({ level: "info", text: `Busiest watched area: ${busy.name}, with ${plural(busy.n, "ship")}, ${plural(busy.tankers, "tanker")} among them.` });
+  const cells = {}; for (const a of all) { const c = [Math.floor(a.lat) + .5, Math.floor(a.lon) + .5], x = cells[c] ||= { lat: c[0], lon: c[1], n: 0, tankers: 0 }; x.n++; if (a.tanker) x.tankers++; }
+  return { sample: s, out: { state: "ok", at: now, total: all.length, cells: Object.values(cells), lanes, notes, credits: [...credits] } };
 }
 
 // ---- ships: IMF PortWatch daily counts (no key; runs several days behind) ----
@@ -208,14 +201,13 @@ async function portwatch(old, now) {
 
 // ---- one full update ----
 async function update() {
-  fs.mkdirSync(OUT, { recursive: true }); const now = Date.now(), prev = read("latest.json", {}), hist = read("history.json", { air: [], sea: [] }), ships = read("ships.json", {});
+  fs.mkdirSync(OUT, { recursive: true }); const now = Date.now(), prev = read("latest.json", {}), hist = read("history.json", { air: [], sea: [] });
   const safe = (p, name) => p.catch(e => { log(name, "failed:", e.message); return null; });
-  const [n, a, p, w] = await Promise.all([safe(news(read("events.json", [])), "news"), safe(aircraft(hist.air, now), "aircraft"), safe(positions(ships, hist.sea, now), "ships"), safe(portwatch(prev.portwatch, now), "portwatch")]);
+  const [n, a, p, w] = await Promise.all([safe(news(read("events.json", [])), "news"), safe(aircraft(hist.air, now), "aircraft"), safe(shipping(hist.sea, now), "ships"), safe(portwatch(prev.portwatch, now), "portwatch")]);
   for (const [k, r] of [["air", a], ["sea", p]]) { if (r?.sample) hist[k].push(r.sample); hist[k] = hist[k].filter(h => now - h.t < KEEP_DAYS * DAY); }
-  for (const id in ships) if (now - Math.max(ships[id].seen || 0, ships[id].told || 0) > 3 * DAY) delete ships[id];
-  if (n) write("events.json", n.events); write("history.json", hist); write("ships.json", ships);
+  if (n) write("events.json", n.events); write("history.json", hist); fs.rmSync(path.join(OUT, "ships.json"), { force: true });
   const short = l => l.filter(h => now - h.t < 7 * DAY);
-  write("latest.json", { events: n ? n.events : prev.events || [], checked: n?.ok ? Date.now() : prev.checked || 0, ok: n?.ok || 0, total: QUERIES.length, air: a?.out || (prev.air ? { ...prev.air, stale: true } : null), ships: p?.out || { state: "error", message: "The ship check failed." }, portwatch: w || prev.portwatch || null, history: { air: short(hist.air), sea: short(hist.sea) } });
+  write("latest.json", { events: n ? n.events : prev.events || [], checked: n?.ok ? Date.now() : prev.checked || 0, ok: n?.ok || 0, total: QUERIES.length, air: a?.out || (prev.air ? { ...prev.air, stale: true } : null), ships: p?.out || (prev.ships?.state === "ok" ? { ...prev.ships, stale: true } : { state: "error", message: p?.message || "The ship check failed." }), portwatch: w || prev.portwatch || null, history: { air: short(hist.air), sea: short(hist.sea) } });
   return !!(n?.ok || a?.out);
 }
 module.exports = { update, log, classify, usual, compare };

@@ -9,18 +9,14 @@ A phone-friendly dashboard of news, aircraft and merchant shipping in the U.S. S
 
 It then updates about every 30 minutes. GitHub sometimes runs late, and may pause the schedule after 60 days without repository activity. If it does, turn it back on under Actions.
 
-### Turn on live ship positions (optional)
-1. Sign in at https://aisstream.io with your GitHub account and create a free API key.
-2. In this repository: Settings, Secrets and variables, Actions, New repository secret. Name it `AISSTREAM_KEY` and paste the key as the value. Never put the key in a file here.
-
 ## Or run it at home with Tailscale
-Use this for a private link or 10-minute updates. It needs a computer that stays on. For live ships, put your AISStream key in a file named `aisstream-key.txt` beside `server.js`.
+Use this for a private link or 10-minute updates. It needs a computer that stays on.
 
 ### Start it
 1. Install Node.js (the LTS version) from https://nodejs.org.
 2. On this GitHub page choose Code, then Download ZIP, and unzip it somewhere permanent.
 3. Windows: double-click `start-windows.bat`. Mac: open Terminal, type `bash ` (with a space), drag `start-mac-linux.command` into the window and press Return. Linux: run `./start-mac-linux.command`.
-4. Open http://localhost:8080 on that computer. The first check takes about 30 seconds, or a few minutes with live ships on.
+4. Open http://localhost:8080 on that computer. The first check takes about 30 seconds.
 
 Phones can view the page but can't run it. On a phone, open your link and use Share > Add to Home Screen to get an icon.
 
@@ -49,8 +45,9 @@ If `tailscale` isn't found on a Mac, use `/Applications/Tailscale.app/Contents/M
 - The analysis comes from fixed rules in `collect.js`, not from Claude. "Usual" is the median for the same time of day, and needs 5 days of data first.
 - Category, place and severity come from headline rules in the same file, and are sometimes wrong. The outlets and searches are lists at the top.
 - The casualties, posture, airspace-notice and oil panels are a snapshot from 28 December 2026. They don't update.
+- Only ship counts are saved, never individual ship positions, because some Open Waters sources forbid passing those on. Open Waters is free for non-commercial use only.
 - Aircraft and ship feeds miss a lot, especially far from shore and when transmitters are off. Don't use any of this for navigation or safety.
-- Sources: Google News feeds, adsb.lol (ODbL) with airplanes.live and adsb.fi as backups, AISStream, and IMF PortWatch. They're free services that can change or limit access. Keep this personal and non-commercial.
+- Sources: Google News feeds, adsb.lol (ODbL) with airplanes.live and adsb.fi as backups, Open Waters AIS, and IMF PortWatch. They're free services that can change or limit access. Keep this personal and non-commercial.
 
 ## What's in here
 - `collect.js`: collects everything and works out the analysis.

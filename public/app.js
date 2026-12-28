@@ -154,13 +154,13 @@ $("sweep").onclick=()=>load(true);const sweep=()=>load(true);
 let traffic={},milOnly=false;
 const stamp=t=>new Date(t).toLocaleDateString("en-GB",{timeZone:"UTC",day:"numeric",month:"short"})+" "+new Date(t).toISOString().slice(11,16)+"Z";
 const mapLayers={};
-function tmap(id,list,box,fill,label){
+function tmap(id,list,box,fill,label,shape="M0-8L5 6L0 3L-5 6Z"){
   const el=$(id),w=el.clientWidth,h=el.clientHeight;if(!w||!geo)return;
   let m=mapLayers[id];if(!m){const s=d3.select(el);m=mapLayers[id]={s,land:s.append("g"),dots:s.append("g"),z:d3.zoomIdentity};
     m.zoom=d3.zoom().scaleExtent([.3,20]).filter(e=>e.touches?e.touches.length>1:(!e.ctrlKey&&!e.button)||e.type==="wheel").on("zoom",e=>{m.z=e.transform;m.draw()});s.call(m.zoom)}
   m.draw=()=>{const pr=d3.geoMercator().fitExtent([[10,10],[w-10,h-10]],{type:"MultiPoint",coordinates:box});
     m.land.attr("transform",m.z).selectAll("path").data(geo.features).join("path").attr("class","country").attr("d",m.w===w?function(){return this.getAttribute("d")}:d3.geoPath(pr));m.w=w;
-    m.dots.selectAll("path").data(list,d=>d.id).join("path").attr("d","M0-8L5 6L0 3L-5 6Z").attr("fill",fill).attr("stroke","#0a0d0e").attr("transform",d=>{const q=m.z.apply(pr([d.lon,d.lat]));return `translate(${q}) rotate(${+d.dir||0})`}).selectAll("title").data(d=>[d]).join("title").text(label)};
+    m.dots.selectAll("path").data(list,d=>d.id).join("path").attr("d",shape).attr("fill",fill).attr("stroke","#0a0d0e").attr("transform",d=>{const q=m.z.apply(pr([d.lon,d.lat]));return `translate(${q}) rotate(${+d.dir||0})`}).selectAll("title").data(d=>[d]).join("title").text(label)};
   m.draw()}
 const notes=(id,l)=>$(id).innerHTML=(l||[]).map(n=>`<li class="${n.level==="watch"?"watch":""}">${n.level==="watch"?"<b>Unusual or notable:</b> ":""}${esc(n.text)}</li>`).join("");
 function line(id,pts,color,unit){const el=$(id),w=el.clientWidth;if(!w)return;if(pts.length<2){el.innerHTML=`<text x="0" y="20" fill="#a3acad" font-size="13">The history chart starts after a few checks.</text>`;return}
@@ -172,9 +172,11 @@ function drawTraffic(){
   notes("air-notes",a?.notes);line("air-hist",H7.air.map(h=>[h.t,h.near]),"#3987e5","aircraft within 250 NM");
   tmap("air-map",(a?.list||[]).filter(p=>!milOnly||p.mil),[[-88,29],[-60,9]],p=>p.mil?"#ef4444":"#d0d6d6",p=>`${p.call} ${p.type}${p.mil?" (military)":""}\n${p.alt==="ground"?"on the ground":p.alt===null?"altitude unknown":p.alt.toLocaleString("en-US")+" ft"}, ${p.kt} kt\n${nm([p.lon,p.lat],HAV)} NM from Havana`);
   const live=s?.state==="ok";$("sea-live").hidden=!live;
-  $("sea-status").textContent=live?`${s.list.length} cargo ships and tankers heard at ${stamp(s.at)}.`:s?.state==="nokey"?"Live ship positions aren't switched on yet. Passage and port counts are below.":s?.message||"Ship data isn't available yet.";
-  if(live){notes("sea-notes",s.notes);$("lanes").innerHTML=tbl(["Passage","Ships now","Tankers","Usual"],s.lanes.map(l=>[esc(l.name),+l.n,+l.tankers,l.usual===null?"learning":Math.round(l.usual)]));
-    tmap("sea-map",s.list,[[-88,28],[-60,9]],p=>p.kind==="tanker"?"#c98500":"#3987e5",p=>`${p.name||p.id} (${p.kind})\n${p.kt===null?"speed unknown":p.kt+" kt"}${p.dest?", listed destination "+p.dest:""}\n${nm([p.lon,p.lat],HAV)} NM from Havana`)}
+  $("sea-status").textContent=live?`${s.total} cargo ships and tankers heard at ${stamp(s.at)}.${s.stale?" The latest check failed, so this is older.":""}`:s?.message||"Ship data isn't available yet.";
+  if(live){notes("sea-notes",s.notes);$("sea-credit").textContent=(s.credits||[]).join(" ");$("lanes").innerHTML=tbl(["Passage","Ships","Tankers","Stopped","Usual"],s.lanes.map(l=>[esc(l.name),+l.n,+l.tankers,+l.stopped,l.usual===null?"learning":Math.round(l.usual)]));
+    line("sea-hist",H7.sea.map(h=>[h.t,h.sea]),"#3987e5","cargo ships and tankers");
+    tmap("sea-map",s.cells.map(c=>({...c,id:c.lat+","+c.lon})),[[-88,28],[-60,9]],c=>c.tankers*2>c.n?"#c98500":"#3987e5",c=>`${c.n} ship${c.n===1?"":"s"} in this square, ${c.tankers} tanker${c.tankers===1?"":"s"}\n${nm([c.lon,c.lat],HAV)} NM from Havana`,
+      c=>{const r=Math.min(15,3+2*Math.sqrt(c.n));return `M${-r} 0a${r} ${r} 0 1 0 ${2*r} 0a${r} ${r} 0 1 0 ${-2*r} 0`})}
   if(w?.state==="ok"){notes("pw-notes",[...w.notes.filter(n=>n.level==="watch"),...(w.notes.some(n=>n.level==="watch")?[]:[{level:"info",text:"No passage or port count is far from its earlier average."}])]);
     $("pw").innerHTML=tbl(["Passage or country","Latest week, a day","Earlier average","Tankers, latest week"],w.list.map(r=>[esc(r.name),(+r.week).toFixed(1),(+r.base).toFixed(1),(+r.tWeek).toFixed(1)]))+`<p class="mut">Latest day covered: ${esc(w.list.map(r=>r.latest).sort()[0])}. The earlier average covers up to 84 days before the latest week.</p>`}
   else{notes("pw-notes",[]);$("pw").innerHTML='<p class="mut">IMF PortWatch is over its request limit right now. Each update tries again.</p>'}}

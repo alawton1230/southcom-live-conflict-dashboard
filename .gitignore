@@ -6,4 +6,3 @@ node_modules/
 *.zip
 .DS_Store
 public/data/
-aisstream-key.txt
