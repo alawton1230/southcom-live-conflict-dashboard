@@ -192,11 +192,13 @@ async function portwatch(old, now) {
   const jobs = [["passages", async () => { const c = await ask("Daily_Chokepoints_Data", "portname LIKE '%Panama%' OR portname LIKE '%Windward%' OR portname LIKE '%Mona%' OR portname LIKE '%Yucatan%'", "date,portname,n_total,n_tanker"); return [...new Set(c.map(r => r.portname))].sort().map(n => sum(c.filter(r => r.portname === n), n, "n_total", "n_tanker")); }],
     ...["Cuba", "Venezuela", "Haiti"].map(k => [k, async () => [sum(await ask("Daily_Ports_Data", `country='${k}'`, "date,portcalls,portcalls_tanker"), `${k}, port calls`, "portcalls", "portcalls_tanker")]])];
   const parts = { ...(old?.parts || {}) }; let message = "";
+  // One quota is shared by everyone who uses PortWatch, and it asks for 60 seconds between tries.
+  let waits = 3;
   for (const [k, run] of jobs) {
     if (parts[k] && now - parts[k].fetched < 12 * HOUR) continue;
-    for (let i = 0; i < 3; i++) {
+    for (;;) {
       try { const l = (await run()).filter(Boolean); if (!l.length) throw new Error("no usable rows"); parts[k] = { fetched: now, list: l }; log(`portwatch ${k}: ${l.length} series to ${l[0].latest}`); break; }
-      catch (e) { message = e.message; if (i === 2) log(`portwatch ${k} failed:`, message); else await new Promise(r => setTimeout(r, 6e3)); }
+      catch (e) { message = e.message; if (/too many/i.test(message) && waits-- > 0) { await new Promise(r => setTimeout(r, 61e3 + Math.random() * 8e3)); continue; } log(`portwatch ${k} failed:`, message.slice(0, 160)); break; }
     }
   }
   const list = jobs.flatMap(([k]) => parts[k]?.list || []); if (!list.length) return { state: "error", message, parts };
