@@ -228,5 +228,9 @@ function drawTraffic(){
   else{notes("pw-notes",[]);$("pw").innerHTML='<p class="mut">IMF PortWatch is over its request limit right now. Each update tries again.</p>'}}
 $("mil").onclick=()=>{milOnly=!milOnly;$("mil").setAttribute("aria-pressed",milOnly);$("mil").textContent=milOnly?"Show all":"Military only";drawTraffic()};
 const trRO=new ResizeObserver(drawTraffic);trRO.observe($("air-map"));
-render();load();setInterval(()=>{if(!document.hidden)load()},3e5);
+// If a newer version of the page has been published, reload once to get it.
+const mine=document.documentElement.dataset.v;
+async function fresh(){if(!mine||document.hidden)return;try{const r=await fetch("version.txt?"+Date.now(),{cache:"no-store"}),v=r.ok?(await r.text()).trim():"";let was="";try{was=sessionStorage.getItem("v")}catch{return}if(/^[0-9a-f]{7,40}$/.test(v)&&v!==mine&&was!==v){sessionStorage.setItem("v",v);location.reload()}}catch{}}
+fresh();addEventListener("visibilitychange",()=>{if(!document.hidden){fresh();load()}});
+render();load();setInterval(()=>{if(!document.hidden){fresh();load()}},3e5);
 }

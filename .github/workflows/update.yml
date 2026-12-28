@@ -56,6 +56,11 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY" --jq '"ready=\(.has_pages and (.private | not))"' >> "$GITHUB_OUTPUT"
           # Only what the page needs goes on the site.
           mkdir site && cp public/*.* site/ && mkdir site/data && cp public/data/latest.json site/data/
+          # Mark the page and its files with this version, so phones don't mix old and new copies.
+          V=$(git rev-parse --short HEAD)
+          sed -i -E "s/(src|href)=\"(app\.js|data\.js|d3\.min\.js|style\.css)\"/\1=\"\2?v=$V\"/; s/<html /<html data-v=\"$V\" /" site/index.html
+          grep -q "data-v=\"$V\"" site/index.html && grep -q "app.js?v=$V" site/index.html
+          echo "$V" > site/version.txt
       - if: steps.site.outputs.ready == 'true'
         uses: actions/upload-pages-artifact@v5
         with:
