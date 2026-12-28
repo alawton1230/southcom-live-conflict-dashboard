@@ -179,7 +179,8 @@ async function positions(ships, hist, now) {
 const PW = "https://services9.arcgis.com/weJ1QsnbMYJlCHdG/arcgis/rest/services/";
 async function portwatch(old, now) {
   if (old?.state === "ok" && now - old.fetched < 12 * HOUR) return old;
-  const q = async (layer, where) => { const j = await (await get(`${PW}${layer}/FeatureServer/0/query?f=json&outFields=*&returnGeometry=false&orderByFields=date+DESC&resultRecordCount=1000&where=${encodeURIComponent(where)}`, 40e3)).json(); if (j.error) throw new Error(j.error.message || "refused"); return j.features.map(f => f.attributes); };
+  const q = async (layer, where, tries = 4) => { try { return await ask(layer, where); } catch (e) { if (tries < 2) throw e; await new Promise(r => setTimeout(r, (5 - tries) * 12e3)); return q(layer, where, tries - 1); } };
+  const ask = async (layer, where) => { const j = await (await get(`${PW}${layer}/FeatureServer/0/query?f=json&outFields=*&returnGeometry=false&orderByFields=date+DESC&resultRecordCount=1000&where=${encodeURIComponent(where)}`, 40e3)).json(); if (j.error) throw new Error(j.error.message || "refused"); return j.features.map(f => f.attributes); };
   const day = v => typeof v === "number" ? new Date(v).toISOString().slice(0, 10) : String(v).slice(0, 10).replace(/\//g, "-");
   const sum = (rows, name, all, tank) => {
     const by = {}; for (const r of rows) { const d = day(r.date), x = by[d] ||= [0, 0]; x[0] += +r[all] || 0; x[1] += +r[tank] || 0; }
