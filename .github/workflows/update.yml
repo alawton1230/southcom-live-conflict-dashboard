@@ -1,0 +1,72 @@
+name: Update dashboard
+# Collects news, aircraft and ships every 30 minutes, saves them to the "data" branch,
+# and republishes the page once the repository is public and Pages is on.
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["public/**", "collect.js", ".github/workflows/update.yml"]
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: update
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    outputs:
+      ready: ${{ steps.site.outputs.ready }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Load earlier data
+        run: |
+          if git ls-remote --exit-code origin refs/heads/data >/dev/null; then
+            git fetch --depth 1 origin data
+            mkdir -p public/data
+            git archive FETCH_HEAD | tar -x -C public/data
+          fi
+      - name: Collect
+        env:
+          AISSTREAM_KEY: ${{ secrets.AISSTREAM_KEY }}
+        run: node collect.js 2>&1 | tee collect.log; exit ${PIPESTATUS[0]}
+      - name: Save data
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp collect.log public/data/last-run.txt
+          cd public/data
+          rm -rf .git && git init -q -b data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config credential.helper '!f() { echo username=x-access-token; echo "password=$GH_TOKEN"; }; f'
+          git add -A && git commit -q -m "Data from $(date -u +%FT%H:%MZ)"
+          git push -q -f "https://github.com/$GITHUB_REPOSITORY.git" data
+          rm -rf .git
+      - name: Can this be published?
+        id: site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY" --jq '"ready=\(.has_pages and (.private | not))"' >> "$GITHUB_OUTPUT"
+          # Only what the page needs goes on the site.
+          mkdir site && cp public/*.* site/ && mkdir site/data && cp public/data/latest.json site/data/
+      - if: steps.site.outputs.ready == 'true'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+  publish:
+    needs: update
+    if: needs.update.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: github-pages
+    steps:
+      - uses: actions/deploy-pages@v5

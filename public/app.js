@@ -78,7 +78,7 @@ $("post").onchange=e=>{posture=e.target.checked;marks()};
 $("zin").onclick=()=>svg.call(zoom.scaleBy,1.6);$("zout").onclick=()=>svg.call(zoom.scaleBy,1/1.6);$("zreset").onclick=()=>svg.call(zoom.transform,d3.zoomIdentity);
 const full=()=>document.fullscreenElement?document.exitFullscreen():$("mapbox").requestFullscreen?.().catch(()=>note("Full screen isn't available here."));$("full").onclick=full;
 const mapRO=new ResizeObserver(size);mapRO.observe($("mapbox"));
-fetch("geo.json").then(r=>r.json()).then(g=>{geo=g;size();drawAir()}).catch(()=>$("coord").textContent="Basemap unavailable; positions shown without it");
+fetch("geo.json").then(r=>r.json()).then(g=>{geo=g;size();drawTraffic()}).catch(()=>$("coord").textContent="Basemap unavailable; positions shown without it");
 
 // ---- lower panels ----
 let dayI=0;
@@ -97,7 +97,7 @@ function lower(s){
 $("days").onclick=e=>{const b=e.target.closest("button");if(b){dayI=+b.dataset.i;lower(score())}};
 const A=(u,t)=>`<a href="${u}">${t}</a>`;
 const U={usni:"https://news.usni.org/2026/12/28/u-s-f-35s-strike-cuban-drone-facilities-in-havana-officials-say",wiki:"https://en.wikipedia.org/wiki/United_States_strikes_on_alleged_drug_traffickers_during_Operation_Southern_Spear",upi:"https://www.upi.com/Top_News/World-News/2026/12/23/latam-us-two-killed-boat-strike/3021798002336",aj:"https://aljazeera.com/news/2026/12/23/us-military-kills-two-people-in-strike-on-alleged-drug-boat-in-caribbean",ven:"https://en.wikipedia.org/wiki/2026_United_States_intervention_in_Venezuela",haiti:"https://www.aljazeera.com/news/2026/12/15/un-rights-chief-decries-death-toll-of-nearly-300-in-haiti-anti-gang-drive",axios:"https://www.axios.com/2026/12/28/cuba-us-airstrikes-havana-president-response",faa:"https://www.local10.com/news/world/2026/12/28/faa-bans-us-airlines-from-cuban-airspace-until-2-pm/",ext:"https://www.nacionale.com/en/articles/how-long-is-faa-ban-cuban-airspace-american-airlines-cuba-flights-jamaica-mexico",av:"https://www.aviacionline.com/english/commercial-aviation/latin-america-and-caribbean/central-america-and-caribbean/caribbean/flights-to-cuba-cancelled-and-rescheduled-after-a-us-military-operation-in-havana_a6b325d865854ea63b1483a85",cbs:"https://www.cbsnews.com/news/american-airlines-cuba-flights-canceled-faa-airspace-ban/",wsvn:"https://wsvn.com/news/us-world/cuba-military-capabilities-analysis/",ax2:"https://www.axios.com/2026/12/28/cuba-drone-program-us-strikes",cnbc:"https://www.cnbc.com/2026/12/28/oil-futures-stabilize-after-spike-following-us-strike-on-cuba.html",blaze:"https://blazetrends.com/brent-crude-stabilizes-at-90-61-after-us-strike-on-cuba/",forbes:"https://www.forbesmiddleeast.com/money/markets/us-strikes-cuba-as-trump-warns-of-stronger-attack",cfr:"https://www.cfr.org/global-conflict-tracker/conflict/u-s-confrontation-with-cuba",stripes:"https://www.stripes.com/theaters/americas/2026-04-14/us-strike-boat-death-toll-21379420.html",usni2:"https://news.usni.org/2026/06/01/at-least-200-people-killed-in-u-s-strikes-on-suspected-drug-boats",inter:"https://theintercept.com/2026/09/02/military-boat-strikes-killings-year/",avi:"https://theaviationist.com/2026/12/26/u-s-military-assets-surge-closer-to-cuba-amid-rising-tensions/",mct:"https://www.marinecorpstimes.com/news/your-marine-corps/2026/12/28/pentagon-reinforced-guantanamo-bay-ahead-of-us-strikes-on-cuba/",ajship:"https://www.aljazeera.com/news/2026/12/27/tracking-the-us-warship-spotted-off-cuba"};
-$("air").innerHTML=[["Closed to U.S. operators","FAA notice A0059/26, all altitudes",U.av,"Aviacionline"],["From 07:00 UTC, 28 Dec","First notice ran to 19:00 UTC",U.faa,"Local 10"],["Extended to 9 a.m. Tuesday","Time zone not stated in the report",U.ext,"Nacionale"],["American, Delta, others","Cuba flights cancelled or suspended",U.cbs,"CBS News"]].map(x=>`<div><b>${x[0]}</b>${x[1]}<br>${A(x[2],x[3])}</div>`).join("");
+$("notices").innerHTML=[["Closed to U.S. operators","FAA notice A0059/26, all altitudes",U.av,"Aviacionline"],["From 07:00 UTC, 28 Dec","First notice ran to 19:00 UTC",U.faa,"Local 10"],["Extended to 9 a.m. Tuesday","Time zone not stated in the report",U.ext,"Nacionale"],["American, Delta, others","Cuba flights cancelled or suspended",U.cbs,"CBS News"]].map(x=>`<div><b>${x[0]}</b>${x[1]}<br>${A(x[2],x[3])}</div>`).join("");
 const tbl=(h,r)=>`<div class="scroll"><table><thead><tr>${h.map(x=>`<th>${x}</th>`).join("")}</tr></thead><tbody>${r.map(q=>`<tr>${q.map(c=>`<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
 const places=[["Key West",24.55,-81.78],["Miami",25.77,-80.19],["Guantánamo Bay",19.91,-75.13],["Nassau",25.05,-77.35],["Cancún",21.16,-86.85],["Kingston",17.97,-76.79],["Port-au-Prince",18.54,-72.34],["San Juan",18.47,-66.11],["Caracas",10.48,-66.9],["Panama City",8.98,-79.52]];
 $("ref").innerHTML=[
@@ -119,7 +119,7 @@ const boatRO=new ResizeObserver(boat);boatRO.observe($("boat"));
 
 // ---- controls ----
 function render(){sorted();const s=top();filters();feed();marks();lower(s);
-  $("live").classList.toggle("on",!!lastSweep&&Date.now()-lastSweep<2*H);$("liveWord").textContent=lastSweep&&Date.now()-lastSweep<2*H?"LIVE":"WAITING";
+  $("live").classList.toggle("on",!!lastSweep&&Date.now()-lastSweep<3*H);$("liveWord").textContent=lastSweep&&Date.now()-lastSweep<3*H?"LIVE":lastSweep?"OLD DATA":"WAITING";
   const t=lastSweep||Date.parse(B.compiled),m=Math.round((Date.now()-t)/6e4);$("liveText").textContent=m<1?"updated just now":m<60?`updated ${m}m ago`:`updated ${fmtD(t)} ${new Date(t).toISOString().slice(11,16)}Z`}
 const note=m=>{$("msg").textContent=m;$("msg").hidden=!m};
 const dlg=h=>{$("dlgBody").innerHTML=h;$("dlg").showModal()};$("dlgX").onclick=()=>$("dlg").close();
@@ -141,26 +141,44 @@ const norm=u=>{try{const x=new URL(u);return x.protocol==="https:"?x.href:""}cat
 let loading=false;
 async function load(tell){
   if(loading)return;loading=true;
-  try{const r=await fetch("api/data");if(!r.ok)throw 0;const j=await r.json(),have=new Set();
-    events=[...j.events,...B.events].filter(e=>{const k=norm(e.url);return k&&CATS[e.cat]&&!have.has(k)&&have.add(k)});lastSweep=j.checked||null;
+  try{const r=await fetch("data/latest.json",{cache:"no-cache"});if(!r.ok)throw 0;const j=await r.json(),have=new Set();
+    traffic=j;drawTraffic();events=[...j.events,...B.events].filter(e=>{const k=norm(e.url);return k&&CATS[e.cat]&&!have.has(k)&&have.add(k)});lastSweep=j.checked||null;
     if(!$("feedbox").matches(":hover,:focus-within")||tell||first){render();first=false}
     note(j.checked&&j.ok<j.total/2?"Some news searches are failing, so new reports may be missing.":"");
-  }catch{note("Can't reach the server. Showing the last reports loaded.");render()}
+  }catch{note("Couldn't load the latest data. Showing the last reports loaded.");render()}
   loading=false}
 let first=true;
 $("sweep").onclick=()=>load(true);const sweep=()=>load(true);
-// aircraft
-const aSvg=d3.select("#air-map");let milOnly=false,planes=[];
-function drawAir(){const el=$("air-map"),w=el.clientWidth,h=el.clientHeight;if(!w||!geo)return;
-  const pr=d3.geoMercator().fitExtent([[10,10],[w-10,h-10]],{type:"MultiPoint",coordinates:[[-85.2,26.8],[-75.8,18.4]]}),gp=d3.geoPath(pr);
-  aSvg.selectAll("path.country").data(geo.features).join("path").attr("class","country").attr("d",gp);
-  const L=planes.filter(p=>!milOnly||p.mil);
-  aSvg.selectAll("path.ac").data(L,p=>p.id).join("path").attr("class","ac").attr("d","M0-9L5 7L0 4L-5 7Z").attr("fill",p=>p.mil?"#ef4444":"#f4f6f6").attr("stroke","#0a0d0e").attr("transform",p=>`translate(${pr([p.lon,p.lat])}) rotate(${+p.dir||0})`)
-   .selectAll("title").data(p=>[p]).join("title").text(p=>`${p.call} ${p.type}${p.mil?" (military)":""}\n${typeof p.alt==="number"?p.alt.toLocaleString("en-US")+" ft":"on ground"}, ${Math.round(+p.kt||0)} kt\n${nm([p.lon,p.lat],HAV)} NM from Havana`);
-  }
-async function loadAir(){if(document.hidden)return;try{const j=await(await fetch("api/aircraft")).json();planes=j.list;$("air-status").textContent=j.error?j.error:`${planes.length} aircraft, ${planes.filter(p=>p.mil).length} military, within 250 NM. Updated ${new Date(j.at).toISOString().slice(11,19)}Z.`;drawAir()}catch{$("air-status").textContent="Can't reach the aircraft feed."}}
-$("mil").onclick=()=>{milOnly=!milOnly;$("mil").setAttribute("aria-pressed",milOnly);$("mil").textContent=milOnly?"Show all":"Military only";drawAir()};
-const airRO=new ResizeObserver(drawAir);airRO.observe($("air-map"));
-let airOn=0;const airIO=new IntersectionObserver(x=>{clearInterval(airOn);if(x.at(-1).isIntersecting){loadAir();airOn=setInterval(loadAir,20000)}});airIO.observe($("air-map"));
-render();load();setInterval(()=>{if(!document.hidden)load()},6e4);
+
+// ---- aircraft and ships ----
+let traffic={},milOnly=false;
+const stamp=t=>new Date(t).toLocaleDateString("en-GB",{timeZone:"UTC",day:"numeric",month:"short"})+" "+new Date(t).toISOString().slice(11,16)+"Z";
+const mapLayers={};
+function tmap(id,list,box,fill,label){
+  const el=$(id),w=el.clientWidth,h=el.clientHeight;if(!w||!geo)return;
+  let m=mapLayers[id];if(!m){const s=d3.select(el);m=mapLayers[id]={s,land:s.append("g"),dots:s.append("g"),z:d3.zoomIdentity};
+    m.zoom=d3.zoom().scaleExtent([.3,20]).filter(e=>e.touches?e.touches.length>1:(!e.ctrlKey&&!e.button)||e.type==="wheel").on("zoom",e=>{m.z=e.transform;m.draw()});s.call(m.zoom)}
+  m.draw=()=>{const pr=d3.geoMercator().fitExtent([[10,10],[w-10,h-10]],{type:"MultiPoint",coordinates:box});
+    m.land.attr("transform",m.z).selectAll("path").data(geo.features).join("path").attr("class","country").attr("d",m.w===w?function(){return this.getAttribute("d")}:d3.geoPath(pr));m.w=w;
+    m.dots.selectAll("path").data(list,d=>d.id).join("path").attr("d","M0-8L5 6L0 3L-5 6Z").attr("fill",fill).attr("stroke","#0a0d0e").attr("transform",d=>{const q=m.z.apply(pr([d.lon,d.lat]));return `translate(${q}) rotate(${+d.dir||0})`}).selectAll("title").data(d=>[d]).join("title").text(label)};
+  m.draw()}
+const notes=(id,l)=>$(id).innerHTML=(l||[]).map(n=>`<li class="${n.level==="watch"?"watch":""}">${n.level==="watch"?"<b>Unusual or notable:</b> ":""}${esc(n.text)}</li>`).join("");
+function line(id,pts,color,unit){const el=$(id),w=el.clientWidth;if(!w)return;if(pts.length<2){el.innerHTML=`<text x="0" y="20" fill="#a3acad" font-size="13">The history chart starts after a few checks.</text>`;return}
+  const x=d3.scaleUtc(d3.extent(pts,p=>p[0]),[34,w-8]),y=d3.scaleLinear([0,d3.max(pts,p=>p[1])||1],[84,8]),mx=y.domain()[1];
+  el.innerHTML=[0,mx].map(v=>`<line x1="34" x2="${w-8}" y1="${y(v)}" y2="${y(v)}" stroke="#bed2d21c"/><text x="28" y="${y(v)+4}" text-anchor="end" fill="#a3acad" font-size="12">${Math.round(v)}</text>`).join("")+`<path d="${d3.line(p=>x(p[0]),p=>y(p[1]))(pts)}" fill="none" stroke="${color}" stroke-width="2"/>`+x.domain().map((t,i)=>`<text x="${i?w-8:34}" y="104" text-anchor="${i?"end":"start"}" fill="#a3acad" font-size="12">${fmtD(t)}</text>`).join("")+pts.map(p=>`<circle cx="${x(p[0])}" cy="${y(p[1])}" r="6" fill="transparent"><title>${stamp(p[0])}: ${p[1]} ${unit}</title></circle>`).join("")}
+function drawTraffic(){
+  const a=traffic.air,s=traffic.ships,w=traffic.portwatch,H7=traffic.history||{air:[],sea:[]};
+  $("air-status").textContent=!a?"Aircraft data isn't available yet.":`${a.list.length} aircraft at ${stamp(a.at)}, from ${a.source}.${a.stale?" The latest check failed, so this is older.":""}`;
+  notes("air-notes",a?.notes);line("air-hist",H7.air.map(h=>[h.t,h.near]),"#3987e5","aircraft within 250 NM");
+  tmap("air-map",(a?.list||[]).filter(p=>!milOnly||p.mil),[[-88,29],[-60,9]],p=>p.mil?"#ef4444":"#d0d6d6",p=>`${p.call} ${p.type}${p.mil?" (military)":""}\n${p.alt==="ground"?"on the ground":p.alt===null?"altitude unknown":p.alt.toLocaleString("en-US")+" ft"}, ${p.kt} kt\n${nm([p.lon,p.lat],HAV)} NM from Havana`);
+  const live=s?.state==="ok";$("sea-live").hidden=!live;
+  $("sea-status").textContent=live?`${s.list.length} cargo ships and tankers heard at ${stamp(s.at)}.`:s?.state==="nokey"?"Live ship positions aren't switched on yet. Passage and port counts are below.":s?.message||"Ship data isn't available yet.";
+  if(live){notes("sea-notes",s.notes);$("lanes").innerHTML=tbl(["Passage","Ships now","Tankers","Usual"],s.lanes.map(l=>[esc(l.name),+l.n,+l.tankers,l.usual===null?"learning":Math.round(l.usual)]));
+    tmap("sea-map",s.list,[[-88,28],[-60,9]],p=>p.kind==="tanker"?"#c98500":"#3987e5",p=>`${p.name||p.id} (${p.kind})\n${p.kt===null?"speed unknown":p.kt+" kt"}${p.dest?", listed destination "+p.dest:""}\n${nm([p.lon,p.lat],HAV)} NM from Havana`)}
+  if(w?.state==="ok"){notes("pw-notes",[...w.notes.filter(n=>n.level==="watch"),...(w.notes.some(n=>n.level==="watch")?[]:[{level:"info",text:"No passage or port count is far from its earlier average."}])]);
+    $("pw").innerHTML=tbl(["Passage or country","Latest week, a day","Earlier average","Tankers, latest week"],w.list.map(r=>[esc(r.name),(+r.week).toFixed(1),(+r.base).toFixed(1),(+r.tWeek).toFixed(1)]))+`<p class="mut">Latest day covered: ${esc(w.list[0].latest)}. The earlier average covers up to 84 days before the latest week.</p>`}
+  else{notes("pw-notes",[]);$("pw").innerHTML='<p class="mut">PortWatch counts aren\'t available right now.</p>'}}
+$("mil").onclick=()=>{milOnly=!milOnly;$("mil").setAttribute("aria-pressed",milOnly);$("mil").textContent=milOnly?"Show all":"Military only";drawTraffic()};
+const trRO=new ResizeObserver(drawTraffic);trRO.observe($("air-map"));
+render();load();setInterval(()=>{if(!document.hidden)load()},3e5);
 }

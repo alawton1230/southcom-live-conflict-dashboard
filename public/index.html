@@ -4,6 +4,7 @@
 <meta name="claude:search" content="Dark OSINT-style live dashboard for the U.S. Southern Command region: Cuba, Venezuela, the Caribbean, Haiti, Colombia. Shows an escalation score, an interactive conflict map, a filterable event feed with severity ratings, a five-day activity outlook, sources, airspace status and reference panels on casualties, boat strikes and force posture. People search and filter events, open source links and see new reports as they arrive.">
 <meta name="apple-mobile-web-app-title" content="SOUTHCOM">
 <meta name="theme-color" content="#0a0d0e">
+<meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,400..800&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -11,7 +12,7 @@
 <header id="top">
   <h1>SOUTHCOM Conflict Monitor</h1>
   <span id="live" class="pill" role="status"><i></i><b id="liveWord">WAITING</b><span id="liveText"></span></span>
-  <nav aria-label="Sections"><a href="#situation">Overview</a><a href="#outlook">Outlook</a><a href="#sources">Sources</a><a href="#airspace">Airspace</a><a href="#reference">Reference</a></nav>
+  <nav aria-label="Sections"><a href="#situation">Overview</a><a href="#outlook">Outlook</a><a href="#sources">Sources</a><a href="#airspace">Air</a><a href="#shipping">Ships</a><a href="#reference">Reference</a></nav>
   <div class="tools">
     <input id="q" type="search" placeholder="Search events  /" aria-label="Search events">
     <button id="help" aria-label="Keyboard shortcuts">?</button>
@@ -41,7 +42,14 @@
   <section id="sources"><div class="row between"><h2>Sources</h2><span id="stotal" class="mut"></span></div><div id="slist"></div></section>
 </div>
 <section id="airspace" class="card"><div class="row between"><div><h2>Cuba airspace status</h2><p class="mut">As reported 28 December 2026. Check the FAA before relying on it.</p></div><div class="row"><a class="btn" href="https://globe.adsbexchange.com/?lat=22.6&amp;lon=-80.5&amp;zoom=6">Live air traffic ↗</a><a class="btn" href="https://adsb.lol/">adsb.lol ↗</a><a class="btn" href="https://notams.aim.faa.gov/notamSearch/">FAA NOTAMs ↗</a></div></div>
-  <div class="facts" id="air"></div><div class="row between"><h2>Live air traffic near Cuba</h2><button id="mil" aria-pressed="false">Military only</button></div><svg id="air-map" role="img" aria-label="Live aircraft near Cuba"></svg><p id="air-status" class="mut" role="status">Loading aircraft…</p><p class="mut">Positions from adsb.lol, which is crowd-sourced and incomplete. Military aircraft often do not broadcast. Red marks aircraft listed as military.</p></section>
+  <div class="facts" id="notices"></div></section>
+<section id="air" class="card traffic"><div class="row between"><div><h2>Air traffic</h2><p id="air-status" class="mut" role="status">Loading…</p></div><button id="mil" aria-pressed="false">Military only</button></div>
+  <div class="two"><svg id="air-map" role="img" aria-label="Aircraft near Cuba and military aircraft in the region"></svg><div><h3>What stands out</h3><ul id="air-notes" class="notes"></ul><svg id="air-hist" height="110" role="img" aria-label="Aircraft near Cuba over the last 7 days"></svg></div></div>
+  <p class="mut">Red marks aircraft listed as military. ADS-B is crowd-sourced and thin over the open sea and Cuba, and military aircraft often switch it off, so an empty map doesn't mean empty sky. Data from <a href="https://www.adsb.lol/">adsb.lol</a> (ODbL) or a similar community feed.</p></section>
+<section id="shipping" class="card traffic"><div class="row between"><div><h2>Merchant shipping</h2><p id="sea-status" class="mut" role="status">Loading…</p></div></div>
+  <div class="two" id="sea-live"><svg id="sea-map" role="img" aria-label="Cargo ships and tankers"></svg><div><h3>What stands out</h3><ul id="sea-notes" class="notes"></ul><div id="lanes"></div></div></div>
+  <div><h3>Passages and port calls</h3><ul id="pw-notes" class="notes"></ul><div id="pw"></div></div>
+  <p class="mut">On the map, orange is tankers and blue is cargo ships. Live positions come from shore receivers through <a href="https://aisstream.io/">AISStream</a>. Ships far from shore, or with AIS off, aren't heard, so counts are lower than the real traffic. Daily counts are estimates from <a href="https://portwatch.imf.org/">IMF PortWatch</a> and run several days behind.</p></section>
 <h2 class="big" id="reference">Reference &amp; analysis</h2>
 <div id="ref"></div>
 </main>

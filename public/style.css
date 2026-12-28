@@ -50,8 +50,8 @@ dialog{background:var(--s2);color:var(--fg);border:1px solid var(--line2);border
 @media(max-width:1080px){#situation{grid-template-columns:1fr 1fr}.hot{grid-column:1/-1;border-left:0!important;padding:18px 0 0!important}.trio{grid-template-columns:1fr}.trio section+section{border-left:0;border-top:1px solid var(--line)}.facts{grid-template-columns:1fr 1fr}nav{order:5;width:100%;overflow-x:auto}nav a{padding:8px 0}}
 @media(max-width:760px){header,#situation,#filters{padding-inline:16px}header{position:static}.tools{margin:0;width:100%;flex-wrap:wrap}#q{flex:1;font-size:16px}#situation{grid-template-columns:1fr;gap:20px}#situation>div{border:0!important;padding:0!important}#map-feed{grid-template-columns:1fr;height:auto}#mapbox{height:440px}#feedbox{height:560px;border-left:0}.trio,.card,#ref,footer{margin-inline:16px}.big{margin-inline:16px}#legend{font-size:12px;padding:6px 8px}button{min-height:44px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
-#air-map{width:100%;height:440px;background:#080b0c;display:block}
-#air-map .ac{cursor:default}
-@media(max-width:760px){#air-map{height:320px}}
 #hint{display:none}
 @media(max-width:760px){#help,#full,.keys{display:none}#mapbox{height:auto;display:flex;flex-direction:column}#map{height:400px;flex:none}#legend{position:static;grid-template-columns:1fr 1fr;border-radius:0;font-size:13px;padding:10px 16px}.zoom{top:12px;bottom:auto}.zoom button{width:44px}#coord{position:static;background:none;padding:0 16px 10px}#hint{display:block;padding:8px 16px 0;font-size:13px;color:var(--mut)}summary{min-height:44px}.link{min-height:44px}}
+.traffic{margin-top:32px}.traffic h3{font-size:15px;margin:0 0 6px}.two{display:grid;grid-template-columns:1.5fr 1fr;gap:24px}.two>svg{width:100%;height:480px;background:#080b0c;touch-action:pan-y}#air-hist{width:100%;margin-top:14px}
+.notes li{font-size:14px;color:var(--fg2);padding:7px 0;border-bottom:1px solid var(--line)}.notes .watch b{color:#ffd236;font-weight:650}.traffic table{margin-top:10px}
+@media(max-width:900px){.two{grid-template-columns:1fr}.two>svg{height:340px}}
