@@ -113,7 +113,7 @@ function overCuba(lon, lat) {
   return cubaRings.some(r => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > lat) !== (r[j][1] > lat) && lon < (r[j][0] - r[i][0]) * (lat - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; });
 }
 async function aircraft(hist, now) {
-  const tidy = a => ({ id: String(a.hex || ""), call: String(a.flight || a.r || a.hex || "").trim().slice(0, 12), type: String(a.t || "").slice(0, 8), lat: +a.lat.toFixed(3), lon: +a.lon.toFixed(3), alt: a.alt_baro === "ground" ? "ground" : Number.isFinite(a.alt_baro) ? a.alt_baro : null, kt: Math.round(+a.gs || 0), dir: Math.round(+a.track || 0), mil: !!((a.dbFlags | 0) & 1) });
+  const tidy = a => ({ id: String(a.hex || ""), call: String(a.flight || a.r || a.hex || "").trim().slice(0, 12), type: String(a.t || "").slice(0, 8), lat: +a.lat.toFixed(3), lon: +a.lon.toFixed(3), alt: a.alt_baro === "ground" ? "ground" : Number.isFinite(a.alt_baro) ? a.alt_baro : null, kt: Math.round(+a.gs || 0), dir: Math.round(+a.track || 0), mil: !!((a.dbFlags | 0) & 1), reg: String(a.r || "").slice(0, 12), desc: String(a.desc || "").slice(0, 48), sq: /^\d{4}$/.test(a.squawk) ? a.squawk : "", vr: Number.isFinite(a.baro_rate) ? a.baro_rate : null, age: Math.round(+a.seen_pos || 0) });
   const ok = a => Number.isFinite(a.lat) && Number.isFinite(a.lon) && !(a.seen_pos > 300);
   const errors = [];
   for (const f of AIR_FEEDS) {

@@ -154,11 +154,14 @@ $("sweep").onclick=()=>load(true);const sweep=()=>load(true);
 let traffic={},milOnly=false;
 const stamp=t=>new Date(t).toLocaleDateString("en-GB",{timeZone:"UTC",day:"numeric",month:"short"})+" "+new Date(t).toISOString().slice(11,16)+"Z";
 const mapLayers={};
-function tmap(id,list,box,fill,label,shape="M0-8L5 6L0 3L-5 6Z"){
+function tmap(id,list,box,fill,label,shape="M0-8L5 6L0 3L-5 6Z",sel=null,pick=null){
   const el=$(id),w=el.clientWidth,h=el.clientHeight;if(!w||!geo)return;
-  let m=mapLayers[id];if(!m){const s=d3.select(el);m=mapLayers[id]={s,land:s.append("g"),dots:s.append("g"),z:d3.zoomIdentity};
-    m.zoom=d3.zoom().scaleExtent([.3,20]).filter(e=>e.touches?e.touches.length>1:(!e.ctrlKey&&!e.button)||e.type==="wheel").on("zoom",e=>{m.z=e.transform;m.draw()});s.call(m.zoom)}
-  m.draw=()=>{const pr=d3.geoMercator().fitExtent([[10,10],[w-10,h-10]],{type:"MultiPoint",coordinates:box});
+  let m=mapLayers[id];if(!m){const s=d3.select(el);m=mapLayers[id]={s,land:s.append("g"),dots:s.append("g"),ring:s.append("circle").attr("r",15).attr("fill","none").attr("stroke","#ffd236").attr("stroke-width",2).attr("pointer-events","none"),z:d3.zoomIdentity};
+    // A tap selects the nearest target within a finger's width.
+    s.on("click",e=>{const[x,y]=d3.pointer(e,el);let best=null,far=26;for(const d of m.list){const p=m.at(d),q=Math.hypot(p[0]-x,p[1]-y);if(q<far){far=q;best=d}}m.pick(best)});
+    m.zoom=d3.zoom().scaleExtent([.3,60]).filter(e=>e.touches?e.touches.length>1:(!e.ctrlKey&&!e.button)||e.type==="wheel").on("zoom",e=>{m.z=e.transform;m.draw()});s.call(m.zoom)}
+  m.list=list;m.pick=pick;
+  m.draw=()=>{const pr=d3.geoMercator().fitExtent([[10,10],[w-10,h-10]],{type:"MultiPoint",coordinates:box});m.pr=pr;m.at=d=>m.z.apply(pr([d.lon,d.lat]));const on=list.find(d=>d.id===sel);m.ring.attr("display",on?null:"none");if(on)m.ring.attr("transform",`translate(${m.at(on)})`);
     m.land.attr("transform",m.z).selectAll("path").data(geo.features).join("path").attr("class","country").attr("d",m.w===w?function(){return this.getAttribute("d")}:d3.geoPath(pr));m.w=w;
     m.dots.selectAll("path").data(list,d=>d.id).join("path").attr("d",shape).attr("fill",fill).attr("stroke","#0a0d0e").attr("transform",d=>{const q=m.z.apply(pr([d.lon,d.lat]));return `translate(${q}) rotate(${+d.dir||0})`}).selectAll("title").data(d=>[d]).join("title").text(label)};
   m.draw()}
@@ -166,17 +169,60 @@ const notes=(id,l)=>$(id).innerHTML=(l||[]).map(n=>`<li class="${n.level==="watc
 function line(id,pts,color,unit){const el=$(id),w=el.clientWidth;if(!w)return;if(pts.length<2){el.innerHTML=`<text x="0" y="20" fill="#a3acad" font-size="13">The history chart starts after a few checks.</text>`;return}
   const x=d3.scaleUtc(d3.extent(pts,p=>p[0]),[34,w-8]),y=d3.scaleLinear([0,d3.max(pts,p=>p[1])||1],[84,8]),mx=y.domain()[1];
   el.innerHTML=[0,mx].map(v=>`<line x1="34" x2="${w-8}" y1="${y(v)}" y2="${y(v)}" stroke="#bed2d21c"/><text x="28" y="${y(v)+4}" text-anchor="end" fill="#a3acad" font-size="12">${Math.round(v)}</text>`).join("")+`<path d="${d3.line(p=>x(p[0]),p=>y(p[1]))(pts)}" fill="none" stroke="${color}" stroke-width="2"/>`+x.domain().map((t,i)=>`<text x="${i?w-8:34}" y="104" text-anchor="${i?"end":"start"}" fill="#a3acad" font-size="12">${fmtD(t)}</text>`).join("")+pts.map(p=>`<circle cx="${x(p[0])}" cy="${y(p[1])}" r="6" fill="transparent"><title>${stamp(p[0])}: ${p[1]} ${unit}</title></circle>`).join("")}
+const facts=l=>`<dl>${l.filter(x=>x[1]!==""&&x[1]!=null).map(([k,v])=>`<dt>${k}</dt><dd>${esc(String(v))}</dd>`).join("")}</dl>`;
+const ll=d=>`${Math.abs(d.lat).toFixed(2)}°${d.lat<0?"S":"N"} ${Math.abs(d.lon).toFixed(2)}°${d.lon<0?"W":"E"}, ${nm([d.lon,d.lat],HAV)} NM from Havana`;
+const hdg=v=>v==null?"":String(Math.round(v)%360).padStart(3,"0")+"°";
+// aircraft: details come with the page's own data
+const SQ={7500:"hijack code",7600:"radio failure code",7700:"emergency code"};let airSel=null;
+function drawAirMap(){
+  const a=traffic.air,list=(a?.list||[]).filter(p=>!milOnly||p.mil),p=list.find(p=>p.id===airSel);
+  tmap("air-map",list,[[-88,29],[-60,9]],p=>p.mil?"#ef4444":"#d0d6d6",p=>`${p.call||p.id} ${p.type}`,undefined,airSel,p=>{airSel=p?p.id:null;drawAirMap()});
+  $("air-sel").innerHTML=!p?`<span class="mut">${airSel?"That aircraft isn't in the latest check. ":""}Tap an aircraft for details. Zoom in to separate crowded ones.</span>`:`<h4>${esc(p.call||"No callsign")}${p.mil?" (military)":""}</h4>`+facts([
+    ["Aircraft",p.desc||p.type||"Type unknown"],["Registration",p.reg],["Altitude",p.alt==="ground"?"On the ground":p.alt===null?"Unknown":p.alt.toLocaleString("en-US")+" ft"+(p.vr>300?", climbing":p.vr<-300?", descending":"")],
+    ["Speed",p.kt+" kt"],["Track",hdg(p.dir)],["Squawk",p.sq?p.sq+(SQ[p.sq]?` (${SQ[p.sq]})`:""):""],["Position",ll(p)],["Heard",stamp(a.at-(p.age||0)*1e3)]])+
+    `<div class="row"><a class="btn" target="_blank" rel="noopener noreferrer" href="https://globe.adsbexchange.com/?icao=${encodeURIComponent(p.id)}">Follow live ↗</a><button id="air-x">Close</button></div>`;
+  if(p)$("air-x").onclick=()=>{airSel=null;drawAirMap()}}
+// ships: only counts are stored here. Tapping a circle asks Open Waters for that square, straight from the visitor's browser.
+const OW="https://ais.openwaters.io/v1/vessels",NAV=["Under way","At anchor","Not under command","Restricted manoeuvrability","Constrained by draught","Moored","Aground","Fishing","Sailing"];
+let cell=null,near=[],seaSel=null,seaMsg="",seaAsk=0;
+const vessel=f=>{const p=f.properties;return{id:String(p.mmsi),name:p.name||"",tanker:p.type>=80,kt:p.sog,dir:p.heading??p.cog,cog:p.cog,nav:p.nav_status,flag:p.flag,imo:p.imo,callsign:p.callsign,dest:p.destination,eta:p.eta,at:p.position_at,lon:f.geometry?.coordinates[0],lat:f.geometry?.coordinates[1]}};
+async function ask(u){const r=await fetch(u,{signal:AbortSignal.timeout(2e4),referrerPolicy:"no-referrer"});if(r.status===429)throw new Error("Open Waters is limiting requests. Wait a minute and try again.");if(!r.ok)throw new Error("Open Waters didn't answer. Try again later.");return r.json()}
+const said=e=>/^Open Waters/.test(e.message)?e.message:"Couldn't reach Open Waters. Try again later.";
+function seaZoom(c){const el=$("sea-map"),m=mapLayers["sea-map"];if(!m)return;const w=el.clientWidth,h=el.clientHeight;
+  if(!c)return m.s.call(m.zoom.transform,d3.zoomIdentity);
+  const a=m.pr([c.lon-.5,c.lat+.5]),b=m.pr([c.lon+.5,c.lat-.5]),k=Math.min(60,.8*Math.min(w/(b[0]-a[0]),h/(b[1]-a[1])));
+  m.s.call(m.zoom.transform,d3.zoomIdentity.translate(w/2-k*(a[0]+b[0])/2,h/2-k*(a[1]+b[1])/2).scale(k))}
+async function openCell(c){
+  const me=++seaAsk;cell=c;near=[];seaSel=null;seaMsg="Loading ships…";drawSeaMap();seaZoom(c);
+  try{const j=await ask(`${OW}?bbox=${c.lat-.5},${c.lon-.5},${c.lat+.5},${c.lon+.5}&kind=vessel&type=70-89&max_age=30m`);if(me!==seaAsk)return;
+    near=j.features.map(vessel).filter(v=>Number.isFinite(v.lat)&&Number.isFinite(v.lon));seaMsg=near.length?"":"No cargo ships or tankers are being heard here right now."}
+  catch(e){if(me!==seaAsk)return;seaMsg=said(e)}
+  drawSeaMap()}
+async function openShip(v){
+  seaSel=v?v.id:null;drawSeaMap();if(!v||v.full)return;
+  try{const d=vessel(await ask(`${OW}/${v.id}`));for(const k in d)if(d[k]!=null&&d[k]!==""&&k!=="id"&&k!=="tanker")v[k]=d[k];v.full=true}catch(e){v.err=said(e)}
+  if(seaSel===v.id)drawSeaMap()}
+function drawSeaMap(){
+  const s=traffic.ships;if(s?.state!=="ok")return;const box=[[-88,28],[-60,9]],el=$("sea-sel");
+  if(!cell){tmap("sea-map",s.cells.map(c=>({...c,id:c.lat+","+c.lon})),box,c=>c.tankers*2>c.n?"#c98500":"#3987e5",c=>`${c.n} ship${c.n===1?"":"s"}, ${c.tankers} tanker${c.tankers===1?"":"s"}`,
+      c=>{const r=Math.min(15,3+2*Math.sqrt(c.n));return `M${-r} 0a${r} ${r} 0 1 0 ${2*r} 0a${r} ${r} 0 1 0 ${-2*r} 0`},null,c=>c&&openCell(c));
+    el.innerHTML='<span class="mut">Tap a circle to see the ships there.</span>';return}
+  tmap("sea-map",near,box,v=>v.tanker?"#c98500":"#3987e5",v=>v.name||v.id,undefined,seaSel,openShip);
+  const v=near.find(v=>v.id===seaSel),tk=near.filter(v=>v.tanker).length;
+  el.innerHTML=(v?`<h4>${esc(v.name||"Name unknown")}</h4>`+facts([["Kind",v.tanker?"Tanker":"Cargo ship"],["Flag",v.flag],["Status",NAV[v.nav]],["Speed",v.kt==null?"Unknown":v.kt.toFixed(1)+" kt"],["Course",v.kt>=1?hdg(v.cog):""],["Destination",v.dest||(v.full?"Not given":v.err?"":"Loading…")],["ETA",v.eta?v.eta+"Z":""],["MMSI",v.id],["IMO",v.imo],["Call sign",v.callsign],["Position",ll(v)],["Heard",v.at?stamp(Date.parse(v.at)):""]])+(v.err?`<p class="mut">${esc(v.err)}</p>`:"")
+    :`<span class="mut">${esc(seaMsg||`${near.length} ship${near.length===1?"":"s"} here now, ${tk} tanker${tk===1?"":"s"}. Tap one for details, or zoom in to separate them.`)}</span>`)+
+    `<div class="row"><button id="sea-back">All areas</button>${v?'<button id="sea-x">Close</button>':""}</div>`;
+  $("sea-back").onclick=()=>{seaAsk++;cell=null;near=[];seaSel=null;drawSeaMap();seaZoom(null)};if(v)$("sea-x").onclick=()=>openShip(null)}
 function drawTraffic(){
   const a=traffic.air,s=traffic.ships,w=traffic.portwatch,H7=traffic.history||{air:[],sea:[]};
   $("air-status").textContent=!a?"Aircraft data isn't available yet.":`${a.list.length} aircraft at ${stamp(a.at)}, from ${a.source}.${a.stale?" The latest check failed, so this is older.":""}`;
   notes("air-notes",a?.notes);line("air-hist",H7.air.map(h=>[h.t,h.near]),"#3987e5","aircraft within 250 NM");
-  tmap("air-map",(a?.list||[]).filter(p=>!milOnly||p.mil),[[-88,29],[-60,9]],p=>p.mil?"#ef4444":"#d0d6d6",p=>`${p.call} ${p.type}${p.mil?" (military)":""}\n${p.alt==="ground"?"on the ground":p.alt===null?"altitude unknown":p.alt.toLocaleString("en-US")+" ft"}, ${p.kt} kt\n${nm([p.lon,p.lat],HAV)} NM from Havana`);
+  drawAirMap();
   const live=s?.state==="ok";$("sea-live").hidden=!live;
   $("sea-status").textContent=live?`${s.total} cargo ships and tankers heard at ${stamp(s.at)}.${s.stale?" The latest check failed, so this is older.":""}`:s?.message||"Ship data isn't available yet.";
   if(live){notes("sea-notes",s.notes);$("lanes").innerHTML=tbl(["Passage","Ships","Tankers","Stopped","Usual"],s.lanes.map(l=>[esc(l.name),+l.n,+l.tankers,+l.stopped,l.usual===null?"–":Math.round(l.usual)]));
     line("sea-hist",H7.sea.map(h=>[h.t,h.sea]),"#3987e5","cargo ships and tankers");
-    tmap("sea-map",s.cells.map(c=>({...c,id:c.lat+","+c.lon})),[[-88,28],[-60,9]],c=>c.tankers*2>c.n?"#c98500":"#3987e5",c=>`${c.n} ship${c.n===1?"":"s"} in this square, ${c.tankers} tanker${c.tankers===1?"":"s"}\n${nm([c.lon,c.lat],HAV)} NM from Havana`,
-      c=>{const r=Math.min(15,3+2*Math.sqrt(c.n));return `M${-r} 0a${r} ${r} 0 1 0 ${2*r} 0a${r} ${r} 0 1 0 ${-2*r} 0`})}
+    drawSeaMap()}
   if(w?.state==="ok"){notes("pw-notes",[...w.notes.filter(n=>n.level==="watch"),...(w.notes.some(n=>n.level==="watch")?[]:[{level:"info",text:"No passage or port count is far from its earlier average."}])]);
     $("pw").innerHTML=tbl(["Passage or country","Latest week, a day","Earlier average","Tankers, latest week"],w.list.map(r=>[esc(r.name),(+r.week).toFixed(1),(+r.base).toFixed(1),(+r.tWeek).toFixed(1)]))+`<p class="mut">Latest day covered: ${esc(w.list.map(r=>r.latest).sort()[0])}. The earlier average covers up to 84 days before the latest week.</p>`}
   else{notes("pw-notes",[]);$("pw").innerHTML='<p class="mut">IMF PortWatch is over its request limit right now. Each update tries again.</p>'}}

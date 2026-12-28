@@ -45,7 +45,7 @@ If `tailscale` isn't found on a Mac, use `/Applications/Tailscale.app/Contents/M
 - The analysis comes from fixed rules in `collect.js`, not from Claude. "Usual" is the median for the same time of day, and needs 5 days of data first.
 - Category, place and severity come from headline rules in the same file, and are sometimes wrong. The outlets and searches are lists at the top.
 - The casualties, posture, airspace-notice and oil panels are a snapshot from 28 December 2026. They don't update.
-- Only ship counts are saved, never individual ship positions, because some Open Waters sources forbid passing those on. Open Waters is free for non-commercial use only.
+- Only ship counts are saved here, never ship positions, because some Open Waters sources forbid passing those on. Tapping a circle loads the ships there from Open Waters directly in the visitor's browser. Open Waters is free for non-commercial use only.
 - Aircraft and ship feeds miss a lot, especially far from shore and when transmitters are off. Don't use any of this for navigation or safety.
 - Sources: Google News feeds, adsb.lol (ODbL) with airplanes.live and adsb.fi as backups, Open Waters AIS, and IMF PortWatch. They're free services that can change or limit access. Keep this personal and non-commercial.
 
