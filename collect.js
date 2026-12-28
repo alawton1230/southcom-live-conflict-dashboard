@@ -58,7 +58,7 @@ const ents = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 const dec = s => s.replace(/<!\[CDATA\[|\]\]>/g, "").replace(/&(?:#x([\da-f]+)|#(\d+)|(\w+));/gi, (m, h, d, n) => h ? String.fromCodePoint(parseInt(h, 16)) : d ? String.fromCodePoint(+d) : ents[n] ?? m).trim();
 const words = t => new Set(t.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, "").split(" ").filter(w => w.length > 3));
 const same = (a, b) => { let n = 0; for (const w of a) if (b.has(w)) n++; return n / Math.max(1, Math.min(a.size, b.size)) > .8; };
-const get = (u, ms = 20e3) => fetch(u, { signal: AbortSignal.timeout(ms), headers: { "user-agent": "southcom-monitor/1.0" } }).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r; });
+const get = (u, ms = 20e3, agent = "southcom-monitor/1.0") => fetch(u, { signal: AbortSignal.timeout(ms), headers: { "user-agent": agent } }).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r; });
 async function news(events) {
   const now = Date.now(); let ok = 0, added = 0; const seen = events.map(e => ({ e, w: words(e.title) })), urls = new Set(events.map(e => e.url));
   for (const q of QUERIES) {
@@ -146,11 +146,13 @@ const LANES = [["Florida Straits", 23.2, 25.2, -83, -79.3], ["Yucatán Channel",
 const inLane = (s, l) => s.lat >= l[1] && s.lat <= l[2] && s.lon >= l[3] && s.lon <= l[4];
 // Requests without a token are limited to 100 square degrees, so the region is read in tiles.
 const TILES = [7, 14, 21].flatMap(a => [-90, -79, -68].map(o => [a, o, a + 7, Math.min(o + 11, -58)]));
+// Open Waters requires a contact link. It is sent only to them.
+const OW_AGENT = "southcom-monitor/1.0 (https://github.com/alawton1230/southcom-live-conflict-dashboard)";
 async function shipping(hist, now) {
   const seen = new Map(), credits = new Set();
   try {
     for (const t of TILES) {
-      const j = await (await get(`https://ais.openwaters.io/v1/vessels?bbox=${t}&kind=vessel&type=70-89&max_age=30m`, 30e3)).json();
+      const j = await (await get(`https://ais.openwaters.io/v1/vessels?bbox=${t}&kind=vessel&type=70-89&max_age=30m`, 30e3, OW_AGENT)).json();
       if (!Array.isArray(j.features)) throw new Error("unexpected answer");
       for (const c of Object.values(j.attribution || {})) credits.add(String(c).slice(0, 400));
       for (const f of j.features) { const [lon, lat] = f.geometry.coordinates, p = f.properties; if (Number.isFinite(lat) && Number.isFinite(lon)) seen.set(p.mmsi, { lat, lon, tanker: p.type >= 80, stopped: p.sog < 1 }); }
