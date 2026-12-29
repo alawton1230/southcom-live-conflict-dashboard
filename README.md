@@ -7,7 +7,9 @@ A phone-friendly dashboard of news, aircraft and merchant shipping in the U.S. S
 2. **Turn on the page:** Settings, Pages, and under Source choose **GitHub Actions**.
 3. **Publish now:** Actions, Update dashboard, Run workflow. After a few minutes the page is at https://alawton1230.github.io/southcom-live-conflict-dashboard/
 
-It then updates about every 30 minutes. GitHub sometimes runs late, and may pause the schedule after 60 days without repository activity. If it does, turn it back on under Actions.
+4. **Keep it updating:** Settings, Environments, every-30-minutes, tick Wait timer, enter 25, and save. Each update then queues the next one.
+
+GitHub's own schedule is also set for every 30 minutes, but it often runs late or not at all. If updates stop, use Run workflow again. To stop them on purpose, disable both workflows under Actions.
 
 ## Or run it at home with Tailscale
 Use this for a private link or 10-minute updates. It needs a computer that stays on.

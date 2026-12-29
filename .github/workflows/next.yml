@@ -1,0 +1,29 @@
+name: Wait for next update
+# GitHub's own schedule often runs late or not at all, so each update also queues the next one.
+# The pause comes from the wait timer on the "every-30-minutes" environment (Settings, Environments).
+# While it waits, no machine is running. Without the timer this stops by itself and starts nothing.
+on:
+  workflow_dispatch:
+permissions:
+  actions: write
+concurrency:
+  group: next
+  cancel-in-progress: true
+jobs:
+  start:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: every-30-minutes
+    steps:
+      - name: Start the update if at least 15 minutes have passed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          began=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .created_at)
+          waited=$(( ($(date +%s) - $(date -d "$began" +%s)) / 60 ))
+          echo "Waited $waited minutes"
+          if [ "$waited" -lt 15 ]; then
+            echo "::notice::No wait timer is set on the every-30-minutes environment, so the next update was not started."
+            exit 0
+          fi
+          gh workflow run update.yml -R "$GITHUB_REPOSITORY" --ref main
