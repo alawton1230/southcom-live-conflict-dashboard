@@ -12,7 +12,7 @@ A phone-friendly dashboard of news, aircraft and merchant shipping in the U.S. S
 GitHub's own schedule is also set for every 30 minutes, but it often runs late or not at all. If updates stop, use Run workflow again. To stop them on purpose, disable both workflows under Actions.
 
 ## Or run it at home with Tailscale
-Use this for a private link or 10-minute updates. It needs a computer that stays on.
+Use this for a private link. It needs a computer that stays on.
 
 ### Start it
 1. Install Node.js (the LTS version) from https://nodejs.org.

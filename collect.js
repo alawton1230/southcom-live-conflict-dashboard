@@ -100,10 +100,13 @@ function compare(name, n, u) {
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
 // ---- aircraft ----
+// Each request covers at most 250 NM around a point. adsb.lol allows 500 requests a day,
+// so one update makes 8: these seven areas and the military list.
+const AREAS = [["Cuba and Florida Straits", 22.6, -80.5], ["Dominican Republic and Puerto Rico", 18.6, -68.8], ["Eastern Caribbean", 14.2, -61.2], ["Venezuela", 9.8, -66.5], ["Colombia and Panama", 7.5, -76], ["Yucatán and Central America", 17, -89], ["Central Mexico", 19.8, -99.5]];
 const AIR_FEEDS = [
-  { name: "adsb.lol", near: "https://api.adsb.lol/v2/lat/22.6/lon/-80.5/dist/250", mil: "https://api.adsb.lol/v2/mil" },
-  { name: "airplanes.live", near: "https://api.airplanes.live/v2/point/22.6/-80.5/250", mil: "https://api.airplanes.live/v2/mil" },
-  { name: "adsb.fi", near: "https://opendata.adsb.fi/api/v3/lat/22.6/lon/-80.5/dist/250", mil: "https://opendata.adsb.fi/api/v2/mil" }];
+  { name: "adsb.lol", near: (a, o) => `https://api.adsb.lol/v2/lat/${a}/lon/${o}/dist/250`, mil: "https://api.adsb.lol/v2/mil" },
+  { name: "airplanes.live", near: (a, o) => `https://api.airplanes.live/v2/point/${a}/${o}/250`, mil: "https://api.airplanes.live/v2/mil" },
+  { name: "adsb.fi", near: (a, o) => `https://opendata.adsb.fi/api/v3/lat/${a}/lon/${o}/dist/250`, mil: "https://opendata.adsb.fi/api/v2/mil" }];
 const ROLES = [["tanker", /^(K35|KC|K46|A332M|KDC)/], ["surveillance", /^(P8|P3|R135|E3|E6|E8|E2|Q4|Q9|U2|RC|C12|B350|DHC?8)/], ["transport", /^(C17|C5|C30J|C130|A400|C27|C40)/], ["helicopter or tiltrotor", /^(H60|H47|H53|V22|S70|UH|MH|B06|EC)/], ["fighter or attack", /^(F\d|A10|AV8)/]];
 const US_AIRLINE = /^(AAL|DAL|UAL|SWA|JBU|NKS|FFT|ASA|ENY|SKW|JIA|FDX|UPS|GTI)\d/;
 const nmFromCuba = a => { const r = Math.PI / 180, x = Math.sin((a.lat - 22.6) * r / 2) ** 2 + Math.cos(22.6 * r) * Math.cos(a.lat * r) * Math.sin((a.lon + 80.5) * r / 2) ** 2; return 6880.13 * Math.asin(Math.sqrt(x)); };
@@ -119,21 +122,30 @@ async function aircraft(hist, now) {
   for (const f of AIR_FEEDS) {
     try {
       const load = async u => { const j = await (await get(u)).json(), l = j.ac || j.aircraft; if (!Array.isArray(l)) throw new Error("unexpected answer"); return l.filter(ok).map(tidy); };
-      const near = await load(f.near); await new Promise(r => setTimeout(r, 1500));
+      const pause = () => new Promise(r => setTimeout(r, 1500)), near = await load(f.near(AREAS[0][1], AREAS[0][2])); await pause();
       let mil = null; try { mil = (await load(f.mil)).map(a => ({ ...a, mil: true })).filter(a => a.lat > -56 && a.lat < 28 && a.lon > -92 && a.lon < -34); } catch (e) { errors.push(`${f.name} military list: ${e.message}`); }
-      const all = [...new Map([...near, ...(mil || [])].map(a => [a.id, a])).values()], nearMil = all.filter(a => a.mil && near.some(n => n.id === a.id));
+      const got = [near]; let halt = false;
+      for (const [name, lat, lon] of AREAS.slice(1)) {
+        if (halt) { got.push(null); continue; }
+        await pause();
+        try { got.push(await load(f.near(lat, lon))); } catch (e) { got.push(null); halt = /429/.test(e.message); errors.push(`${name}: ${e.message}`); }
+      }
+      const all = [...new Map([...got.flatMap(l => l || []), ...(mil || [])].map(a => [a.id, a])).values()], nearMil = all.filter(a => a.mil && near.some(n => n.id === a.id));
       const over = near.filter(a => a.alt !== "ground" && overCuba(a.lon, a.lat)), us = over.filter(a => !a.mil && US_AIRLINE.test(a.call));
       const s = { t: now, near: near.length, nearMil: nearMil.length, overCuba: over.length, usOver: us.length, ...(mil ? { mil: mil.length } : {}) };
+      const milIds = new Set(all.filter(a => a.mil).map(a => a.id));
+      const areas = AREAS.map(([name], i) => { const l = got[i], k = "area" + i; if (!l) return { name, n: null }; s[k] = l.length; return { name, n: l.length, mil: l.filter(a => milIds.has(a.id)).length, usual: usual(hist, k, now).v ?? null }; });
       const role = {}; for (const a of (mil || nearMil)) { const r = (ROLES.find(r => r[1].test(a.type)) || ["other or unknown type"])[0]; (role[r] ||= []).push(a); }
       const notes = [compare("All aircraft within 250 NM of central Cuba", s.near, usual(hist, "near", now)), compare("Military aircraft in that circle", s.nearMil, usual(hist, "nearMil", now))];
+      areas.slice(1).forEach((a, i) => { if (a.n === null) return; const c = compare(a.name, a.n, usual(hist, "area" + (i + 1), now)); if (c.level === "watch") notes.push(c); });
       if (mil) notes.push(compare("Military aircraft seen across the SOUTHCOM region", s.mil, usual(hist, "mil", now)));
       const parts = Object.entries(role).sort((a, b) => b[1].length - a[1].length).map(([r, l]) => `${l.length} ${r}`);
       if (parts.length) notes.push({ level: "info", text: `Military types visible: ${parts.join(", ")}.` });
       const isr = [...(role.tanker || []), ...(role.surveillance || [])].filter(a => nmFromCuba(a) <= 400);
       if (isr.length) notes.push({ level: "watch", text: `${plural(isr.length, "tanker or surveillance aircraft").replace(/crafts$/, "craft")} within 400 NM of central Cuba: ${isr.slice(0, 6).map(a => `${a.call || "no callsign"} (${a.type})`).join(", ")}.` });
       notes.push({ level: us.length ? "watch" : "info", text: `Aircraft over Cuban soil: ${over.length}${us.length ? `, including ${us.length} with U.S. airline callsigns` : ", none with a U.S. airline callsign"}.` });
-      log(`aircraft: ${all.length} from ${f.name}`);
-      return { sample: s, out: { at: now, source: f.name, list: all, notes } };
+      log(`aircraft: ${all.length} from ${f.name} (${areas.map(a => a.n ?? "failed").join(", ")})`); if (errors.length) log("aircraft problems:", errors.join("; "));
+      return { sample: s, out: { at: now, source: f.name, list: all, areas, notes } };
     } catch (e) { errors.push(`${f.name}: ${e.message}`); }
   }
   log("aircraft failed:", errors.join("; "));

@@ -176,7 +176,7 @@ const hdg=v=>v==null?"":String(Math.round(v)%360).padStart(3,"0")+"°";
 const SQ={7500:"hijack code",7600:"radio failure code",7700:"emergency code"};let airSel=null;
 function drawAirMap(){
   const a=traffic.air,list=(a?.list||[]).filter(p=>!milOnly||p.mil),p=list.find(p=>p.id===airSel);
-  tmap("air-map",list,[[-88,29],[-60,9]],p=>p.mil?"#ef4444":"#d0d6d6",p=>`${p.call||p.id} ${p.type}`,undefined,airSel,p=>{airSel=p?p.id:null;drawAirMap()});
+  tmap("air-map",list,[[-103,29],[-58,4]],p=>p.mil?"#ef4444":"#d0d6d6",p=>`${p.call||p.id} ${p.type}`,undefined,airSel,p=>{airSel=p?p.id:null;drawAirMap()});
   $("air-sel").innerHTML=!p?`<span class="mut">${airSel?"That aircraft isn't in the latest check. ":""}Tap an aircraft for details. Zoom in to separate crowded ones.</span>`:`<h4>${esc(p.call||"No callsign")}${p.mil?" (military)":""}</h4>`+facts([
     ["Aircraft",p.desc||p.type||"Type unknown"],["Registration",p.reg],["Altitude",p.alt==="ground"?"On the ground":p.alt===null?"Unknown":p.alt.toLocaleString("en-US")+" ft"+(p.vr>300?", climbing":p.vr<-300?", descending":"")],
     ["Speed",p.kt+" kt"],["Track",hdg(p.dir)],["Squawk",p.sq?p.sq+(SQ[p.sq]?` (${SQ[p.sq]})`:""):""],["Position",ll(p)],["Heard",stamp(a.at-(p.age||0)*1e3)]])+
@@ -216,7 +216,7 @@ function drawSeaMap(){
 function drawTraffic(){
   const a=traffic.air,s=traffic.ships,w=traffic.portwatch,H7=traffic.history||{air:[],sea:[]};
   $("air-status").textContent=!a?"Aircraft data isn't available yet.":`${a.list.length} aircraft at ${stamp(a.at)}, from ${a.source}.${a.stale?" The latest check failed, so this is older.":""}`;
-  notes("air-notes",a?.notes);line("air-hist",H7.air.map(h=>[h.t,h.near]),"#3987e5","aircraft within 250 NM");
+  notes("air-notes",a?.notes);$("areas").innerHTML=a?.areas?tbl(["Area","Aircraft","Military","Usual"],a.areas.map(x=>[esc(x.name),x.n===null?"no data":+x.n,x.n===null?"–":+x.mil,x.usual==null?"–":Math.round(x.usual)])):"";line("air-hist",H7.air.map(h=>[h.t,h.near]),"#3987e5","aircraft within 250 NM");
   drawAirMap();
   const live=s?.state==="ok";$("sea-live").hidden=!live;
   $("sea-status").textContent=live?`${s.total} cargo ships and tankers heard at ${stamp(s.at)}.${s.stale?" The latest check failed, so this is older.":""}`:s?.message||"Ship data isn't available yet.";

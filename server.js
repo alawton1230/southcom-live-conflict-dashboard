@@ -1,7 +1,7 @@
 // SOUTHCOM Conflict Monitor: a small web server for running this at home.
-// It collects new data every 10 minutes (see collect.js) and serves the public folder.
+// It collects new data every 30 minutes (see collect.js) and serves the public folder.
 const http = require("http"), fs = require("fs"), path = require("path"), { update, log } = require("./collect.js");
-const PORT = +process.env.PORT || 8080, HOST = process.env.HOST || "127.0.0.1", EVERY = 10 * 60e3, PUB = path.join(__dirname, "public");
+const PORT = +process.env.PORT || 8080, HOST = process.env.HOST || "127.0.0.1", EVERY = 30 * 60e3, PUB = path.join(__dirname, "public");
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json" };
 // Read-only: only the page's own files and the latest data can be fetched.
 const FILES = new Set([...fs.readdirSync(PUB).filter(f => TYPES[path.extname(f)]), "data/latest.json"]);
