@@ -1,0 +1,4 @@
+2027-01-02T17:56:00Z news query failed: Venezuela military OR Rodríguez OR oil when:3d - HTTP 429
+2027-01-02T17:56:01Z ships: 47 cargo ships and tankers
+2027-01-02T17:56:02Z aircraft: 486 from adsb.lol (332, 32, 28, 0, 28, 2, 62)
+2027-01-02T17:56:11Z news: 1 new, 580 kept, 10/11 searches worked
